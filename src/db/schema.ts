@@ -172,11 +172,35 @@ export const sites = sqliteTable(
     deployStatus: text("deploy_status").notNull().default("none"),
     netlifySiteId: text("netlify_site_id"),
     previewUrl: text("preview_url"),
+    stagingUrl: text("staging_url"),
     productionUrl: text("production_url"),
     indexable: integer("indexable", { mode: "boolean" }).notNull().default(false),
     ...timestamps(),
   },
   (t) => [index("sites_lead_idx").on(t.leadId)],
+);
+
+/** Builds imutáveis por ambiente (demo/staging/produção), com manifesto de arquivos. */
+export const siteBuilds = sqliteTable(
+  "site_builds",
+  {
+    id: text("id").primaryKey(),
+    siteId: text("site_id")
+      .notNull()
+      .references(() => sites.id),
+    environment: text("environment").notNull(),
+    version: integer("version").notNull(),
+    contentHash: text("content_hash").notNull(),
+    brandHash: text("brand_hash").notNull(),
+    status: text("status").notNull().default("building"),
+    outputPath: text("output_path"),
+    manifestJson: text("manifest_json").notNull().default("{}"),
+    qualityJson: text("quality_json").notNull().default("{}"),
+    error: text("error"),
+    createdAt: integer("created_at").notNull(),
+    finishedAt: integer("finished_at"),
+  },
+  (t) => [index("site_builds_site_idx").on(t.siteId, t.environment, t.createdAt)],
 );
 
 /** Perfil de identidade visual por lead, com versionamento e status de validação. */

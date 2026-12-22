@@ -241,6 +241,24 @@ CREATE TABLE `settings` (
 	`updated_at` integer NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE `site_builds` (
+	`id` text PRIMARY KEY NOT NULL,
+	`site_id` text NOT NULL,
+	`environment` text NOT NULL,
+	`version` integer NOT NULL,
+	`content_hash` text NOT NULL,
+	`brand_hash` text NOT NULL,
+	`status` text DEFAULT 'building' NOT NULL,
+	`output_path` text,
+	`manifest_json` text DEFAULT '{}' NOT NULL,
+	`quality_json` text DEFAULT '{}' NOT NULL,
+	`error` text,
+	`created_at` integer NOT NULL,
+	`finished_at` integer,
+	FOREIGN KEY (`site_id`) REFERENCES `sites`(`id`) ON UPDATE no action ON DELETE no action
+);
+--> statement-breakpoint
+CREATE INDEX `site_builds_site_idx` ON `site_builds` (`site_id`,`environment`,`created_at`);--> statement-breakpoint
 CREATE TABLE `sites` (
 	`id` text PRIMARY KEY NOT NULL,
 	`lead_id` text NOT NULL,
@@ -257,6 +275,7 @@ CREATE TABLE `sites` (
 	`deploy_status` text DEFAULT 'none' NOT NULL,
 	`netlify_site_id` text,
 	`preview_url` text,
+	`staging_url` text,
 	`production_url` text,
 	`indexable` integer DEFAULT false NOT NULL,
 	`created_at` integer NOT NULL,

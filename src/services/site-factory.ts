@@ -7,19 +7,24 @@ import { BusinessRuleError, NotFoundError, ValidationError } from "../core/error
 import { ID_PREFIX, newId } from "../core/ids.js";
 import { getLayoutFamily, suggestLayoutFamily } from "../domain/layout-families.js";
 import { siteContentSchema, validateSiteContent, type SiteContent } from "../domain/site-content.js";
-import { leads, sites } from "../db/schema.js";
+import { domains, leads, siteBuilds, sites } from "../db/schema.js";
 import { recordAudit, recordEvent } from "./audit.js";
+import { acquireFileLock } from "./build-lock.js";
 import type { BrandIntelligenceService } from "./brand-intelligence.js";
 import type { ServiceContext } from "./context.js";
 
 export type SiteRow = typeof sites.$inferSelect;
+export type SiteBuildRow = typeof siteBuilds.$inferSelect;
+
+export const SITE_ENVIRONMENTS = ["demo", "staging", "production"] as const;
+export type SiteEnvironment = (typeof SITE_ENVIRONMENTS)[number];
 
 export interface SiteFactoryConfig {
   /** Pasta da aplicação Astro compartilhada. */
   factoryDir: string;
-  /** Dados por site (JSON de build). */
+  /** Dados e lock por build. */
   workDir: string;
-  /** Saída dos builds. */
+  /** Artefatos imutáveis por site/ambiente/versão. */
   outputDir: string;
   /** Raízes permitidas para copiar imagens (evita leitura arbitrária de disco). */
   assetRoots: string[];
@@ -69,9 +74,13 @@ export function createNodeBuildRunner(): BuildCommandRunner {
 
 export interface BuildQualityReport {
   ok: boolean;
+  environment: SiteEnvironment;
   checkedHtmlFiles: number;
   brokenReferences: string[];
-  missingNoindex: string[];
+  invalidRobots: string[];
+  missingCanonical: string[];
+  missingEnvironmentMarker: string[];
+  missingSeoFiles: string[];
   secretFindings: string[];
 }
 
@@ -85,6 +94,19 @@ function walkFiles(dir: string): string[] {
   return files;
 }
 
+function sha1(value: string | Buffer): string {
+  return createHash("sha1").update(value).digest("hex");
+}
+
+/** Manifesto imutável de todos os arquivos do artefato. */
+export function computeArtifactManifest(dir: string): Record<string, string> {
+  const manifest: Record<string, string> = {};
+  for (const file of walkFiles(dir)) {
+    manifest[`/${relative(dir, file).replaceAll("\\", "/")}`] = sha1(readFileSync(file));
+  }
+  return manifest;
+}
+
 const SECRET_PATTERNS: ReadonlyArray<{ label: string; pattern: RegExp }> = [
   { label: "openai_key", pattern: /sk-[A-Za-z0-9]{20,}/ },
   { label: "github_token", pattern: /ghp_[A-Za-z0-9]{20,}/ },
@@ -93,44 +115,90 @@ const SECRET_PATTERNS: ReadonlyArray<{ label: string; pattern: RegExp }> = [
   { label: "private_key", pattern: /-----BEGIN (?:RSA |EC )?PRIVATE KEY-----/ },
 ];
 
-/** Validação pós-build: links internos, noindex de demonstração e vazamento de segredos. */
-export function auditBuildOutput(outputDir: string, options: { requireNoindex?: boolean } = {}): BuildQualityReport {
-  if (!existsSync(outputDir)) {
-    return { ok: false, checkedHtmlFiles: 0, brokenReferences: ["diretório de saída inexistente"], missingNoindex: [], secretFindings: [] };
-  }
+/**
+ * Validação pós-build por ambiente:
+ * - demo/staging: noindex obrigatório;
+ * - production: sem noindex, canonical obrigatório, robots.txt e sitemap.xml presentes;
+ * - sempre: marcador de ambiente, links internos e varredura de segredos.
+ */
+export function auditBuildOutput(
+  outputDir: string,
+  options: { environment: SiteEnvironment },
+): BuildQualityReport {
+  const empty: BuildQualityReport = {
+    ok: false,
+    environment: options.environment,
+    checkedHtmlFiles: 0,
+    brokenReferences: ["diretório de saída inexistente"],
+    invalidRobots: [],
+    missingCanonical: [],
+    missingEnvironmentMarker: [],
+    missingSeoFiles: [],
+    secretFindings: [],
+  };
+  if (!existsSync(outputDir)) return empty;
+
   const htmlFiles = walkFiles(outputDir).filter((file) => file.endsWith(".html"));
   const brokenReferences = new Set<string>();
-  const missingNoindex = new Set<string>();
+  const invalidRobots = new Set<string>();
+  const missingCanonical = new Set<string>();
+  const missingEnvironmentMarker = new Set<string>();
   const secretFindings = new Set<string>();
+  const isProduction = options.environment === "production";
 
   for (const file of htmlFiles) {
     const html = readFileSync(file, "utf8");
-    if (options.requireNoindex && !/name="robots"[^>]*noindex/i.test(html)) {
-      missingNoindex.add(relative(outputDir, file));
+    const rel = relative(outputDir, file);
+
+    const envMarker = /<meta[^>]+name="luminor-environment"[^>]+content="([^"]+)"/i.exec(html)?.[1];
+    if (envMarker !== options.environment) missingEnvironmentMarker.add(rel);
+
+    const hasNoindex = /name="robots"[^>]*noindex/i.test(html);
+    if (isProduction) {
+      if (hasNoindex) invalidRobots.add(rel);
+      if (!/<link[^>]+rel="canonical"/i.test(html)) missingCanonical.add(rel);
+    } else if (!hasNoindex) {
+      invalidRobots.add(rel);
     }
+
     for (const match of html.matchAll(/(?:href|src)="(\/[^"]*)"/g)) {
       const ref = match[1]!;
       if (ref.startsWith("//")) continue;
       const clean = ref.split("#")[0]!.split("?")[0]!;
       if (!clean || clean === "/") {
-        if (!existsSync(join(outputDir, "index.html"))) brokenReferences.add(`${ref} em ${relative(outputDir, file)}`);
+        if (!existsSync(join(outputDir, "index.html"))) brokenReferences.add(`${ref} em ${rel}`);
         continue;
       }
       const target = join(outputDir, clean);
       if (!existsSync(target) && !existsSync(`${target}.html`) && !existsSync(join(target, "index.html"))) {
-        brokenReferences.add(`${ref} em ${relative(outputDir, file)}`);
+        brokenReferences.add(`${ref} em ${rel}`);
       }
     }
+
     for (const { label, pattern } of SECRET_PATTERNS) {
       if (pattern.test(html)) secretFindings.add(label);
     }
   }
 
+  const missingSeoFiles = isProduction
+    ? ["robots.txt", "sitemap.xml"].filter((file) => !existsSync(join(outputDir, file)))
+    : [];
+
   return {
-    ok: brokenReferences.size === 0 && missingNoindex.size === 0 && secretFindings.size === 0,
+    ok:
+      brokenReferences.size === 0 &&
+      invalidRobots.size === 0 &&
+      missingCanonical.size === 0 &&
+      missingEnvironmentMarker.size === 0 &&
+      missingSeoFiles.length === 0 &&
+      secretFindings.size === 0,
+    environment: options.environment,
     checkedHtmlFiles: htmlFiles.length,
     brokenReferences: [...brokenReferences],
-    missingNoindex: [...missingNoindex],
+    invalidRobots: [...invalidRobots],
+    missingCanonical: [...missingCanonical],
+    missingEnvironmentMarker: [...missingEnvironmentMarker],
+    missingSeoFiles,
     secretFindings: [...secretFindings],
   };
 }
@@ -143,6 +211,10 @@ export interface CreateSiteInput {
   dealId?: string;
 }
 
+export interface GenerateSiteOptions {
+  environment?: SiteEnvironment;
+}
+
 export interface SiteFactoryOptions {
   brand: BrandIntelligenceService;
   config: SiteFactoryConfig;
@@ -152,13 +224,31 @@ export interface SiteFactoryOptions {
 export function createSiteFactoryService(ctx: ServiceContext, deps: SiteFactoryOptions) {
   const config = deps.config;
   const runner = deps.runner ?? createNodeBuildRunner();
-  // Builds compartilham a mesma aplicação Astro: serializa para evitar corrida em public/.
+  // Serializa builds DESTE processo; o lock de arquivo cobre MCP + API + worker.
   let buildChain: Promise<unknown> = Promise.resolve();
 
   function get(siteId: string): SiteRow {
     const row = ctx.db.select().from(sites).where(eq(sites.id, siteId)).get();
     if (!row) throw new NotFoundError("site", siteId);
     return row;
+  }
+
+  function getBuild(buildId: string): SiteBuildRow {
+    const row = ctx.db.select().from(siteBuilds).where(eq(siteBuilds.id, buildId)).get();
+    if (!row) throw new NotFoundError("build de site", buildId);
+    return row;
+  }
+
+  function getLatestBuild(siteId: string, environment: SiteEnvironment): SiteBuildRow | null {
+    return (
+      ctx.db
+        .select()
+        .from(siteBuilds)
+        .where(and(eq(siteBuilds.siteId, siteId), eq(siteBuilds.environment, environment)))
+        .orderBy(desc(siteBuilds.createdAt))
+        .limit(1)
+        .get() ?? null
+    );
   }
 
   function parseContent(row: SiteRow): SiteContent {
@@ -183,123 +273,258 @@ export function createSiteFactoryService(ctx: ServiceContext, deps: SiteFactoryO
     if (!existsSync(absolute) || !statSync(absolute).isFile()) {
       throw new ValidationError(`Asset inexistente: ${sourcePath}`);
     }
-    const hash = createHash("sha1").update(absolute).digest("hex").slice(0, 8);
-    const filename = `${hash}-${basename(absolute).replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+    const filename = `${sha1(absolute).slice(0, 8)}-${basename(absolute).replace(/[^a-zA-Z0-9._-]/g, "_")}`;
     copyFileSync(absolute, join(targetDir, filename));
     return filename;
   }
 
-  async function buildInternal(siteId: string) {
+  function recordFailure(
+    buildId: string,
+    siteId: string,
+    message: string,
+    status: "failed" | "quality_failed",
+    extra: { qualityJson?: string; manifestJson?: string } = {},
+  ): void {
+    const now = ctx.clock();
+    ctx.db
+      .update(siteBuilds)
+      .set({
+        status,
+        error: message.slice(0, 4_000),
+        finishedAt: now,
+        ...(extra.qualityJson ? { qualityJson: extra.qualityJson } : {}),
+        ...(extra.manifestJson ? { manifestJson: extra.manifestJson } : {}),
+      })
+      .where(eq(siteBuilds.id, buildId))
+      .run();
+    ctx.db
+      .update(sites)
+      .set({ buildStatus: status, lastBuildAt: now, lastBuildError: message.slice(0, 4_000), updatedAt: now })
+      .where(eq(sites.id, siteId))
+      .run();
+  }
+
+  async function buildInternal(siteId: string, options: GenerateSiteOptions) {
+    const environment: SiteEnvironment = options.environment ?? "demo";
+    if (!SITE_ENVIRONMENTS.includes(environment)) {
+      throw new ValidationError(`Ambiente inválido: ${String(environment)}`);
+    }
+
     const site = get(siteId);
     const brandView = deps.brand.requireValidated(site.leadId);
     const content = parseContent(site);
     const family = getLayoutFamily(site.templateFamily ?? "servicos_gerais");
-    const now = ctx.clock();
+    const contentHash = sha1(JSON.stringify(content));
+    const brandHash = sha1(JSON.stringify(brandView.profile));
 
-    const workDir = join(config.workDir, site.id);
-    mkdirSync(workDir, { recursive: true });
-    const mediaDir = join(config.factoryDir, "public", "media", site.id);
-    rmSync(mediaDir, { recursive: true, force: true });
+    // Idempotência: mesmo conteúdo + marca + ambiente reutiliza artefato aprovado.
+    const reusable = ctx.db
+      .select()
+      .from(siteBuilds)
+      .where(
+        and(
+          eq(siteBuilds.siteId, siteId),
+          eq(siteBuilds.environment, environment),
+          eq(siteBuilds.contentHash, contentHash),
+          eq(siteBuilds.brandHash, brandHash),
+          eq(siteBuilds.status, "built"),
+        ),
+      )
+      .orderBy(desc(siteBuilds.createdAt))
+      .limit(1)
+      .get();
+    if (reusable?.outputPath && existsSync(reusable.outputPath)) {
+      const now = ctx.clock();
+      ctx.db
+        .update(sites)
+        .set({ buildStatus: "built", outputPath: reusable.outputPath, lastBuildAt: now, lastBuildError: null, updatedAt: now })
+        .where(eq(sites.id, siteId))
+        .run();
+      return {
+        build: reusable,
+        site: get(siteId),
+        outputPath: reusable.outputPath,
+        quality: JSON.parse(reusable.qualityJson) as BuildQualityReport,
+        reused: true,
+      };
+    }
+
+    let canonicalUrl: string | null = null;
+    if (environment === "production") {
+      const domain = ctx.db.select().from(domains).where(eq(domains.leadId, site.leadId)).get();
+      if (!domain) {
+        throw new BusinessRuleError("Produção exige domínio registrado para o lead.", { leadId: site.leadId });
+      }
+      canonicalUrl = `https://${domain.fqdn}`;
+    }
+
+    const now = ctx.clock();
+    const buildId = newId(ID_PREFIX.build);
+    const shortHash = sha1(`${contentHash}:${brandHash}`).slice(0, 8);
+    const artifactDir = join(
+      config.outputDir,
+      siteId,
+      environment,
+      `v${site.version}-${shortHash}-${buildId.slice(-6)}`,
+    );
+    const workDir = join(config.workDir, buildId);
+    const publicDir = join(workDir, "public");
+    const mediaDir = join(publicDir, "media");
     mkdirSync(mediaDir, { recursive: true });
 
-    const logo = brandView.profile.logoPath
-      ? `/media/${site.id}/${copyAsset(brandView.profile.logoPath, mediaDir)}`
-      : null;
-    const gallery = content.gallery.map((item) => ({
-      src: `/media/${site.id}/${copyAsset(item.path, mediaDir)}`,
-      alt: item.alt,
-    }));
-
-    const data = {
-      siteId: site.id,
-      demo: true,
-      brand: brandView.profile,
-      content,
-      layout: {
-        family: family.id,
-        heroVariant: family.heroVariant,
-        sections: family.sections,
-        cardStyle: family.cardStyle,
-        accentUsage: family.accentUsage,
-      },
-      media: { logo, gallery },
-    };
-    const dataPath = join(workDir, "site.json");
-    writeFileSync(dataPath, JSON.stringify(data, null, 2), "utf8");
-
-    const outDir = resolve(config.outputDir, site.id);
-    const astroBin = join(config.factoryDir, "node_modules", "astro", "astro.js");
-    const result = await runner({
-      command: process.execPath,
-      args: [astroBin, "build"],
-      cwd: config.factoryDir,
-      env: { SITE_DATA: dataPath, SITE_OUT: outDir },
-      timeoutMs: config.buildTimeoutMs ?? 180_000,
-    });
-
-    if (result.exitCode !== 0) {
-      const log = `${result.stderr}\n${result.stdout}`.trim().slice(-4_000);
-      ctx.db
-        .update(sites)
-        .set({ buildStatus: "failed", lastBuildAt: now, lastBuildError: log, updatedAt: now })
-        .where(eq(sites.id, site.id))
-        .run();
-      recordAudit(ctx, { actor: "system", action: "site.build_failed", entityType: "site", entityId: site.id, detail: { exitCode: result.exitCode } });
-      throw new BusinessRuleError(`Build do site falhou (exit ${result.exitCode}).`, { log });
-    }
-
-    const quality = auditBuildOutput(outDir, { requireNoindex: true });
-    if (!quality.ok) {
-      ctx.db
-        .update(sites)
-        .set({
-          buildStatus: "quality_failed",
-          lastBuildAt: now,
-          lastBuildError: JSON.stringify(quality).slice(0, 4_000),
-          updatedAt: now,
-        })
-        .where(eq(sites.id, site.id))
-        .run();
-      recordAudit(ctx, { actor: "system", action: "site.quality_failed", entityType: "site", entityId: site.id, detail: quality });
-      throw new BusinessRuleError("Site reprovado na validação de qualidade.", quality);
-    }
-
     ctx.db
-      .update(sites)
-      .set({ buildStatus: "built", outputPath: outDir, lastBuildAt: now, lastBuildError: null, updatedAt: now })
-      .where(eq(sites.id, site.id))
+      .insert(siteBuilds)
+      .values({
+        id: buildId,
+        siteId,
+        environment,
+        version: site.version,
+        contentHash,
+        brandHash,
+        status: "building",
+        outputPath: artifactDir,
+        manifestJson: "{}",
+        qualityJson: "{}",
+        error: null,
+        createdAt: now,
+        finishedAt: null,
+      })
       .run();
-    recordAudit(ctx, {
-      actor: "codex",
-      action: "site.built",
-      entityType: "site",
-      entityId: site.id,
-      detail: { outputPath: outDir, checkedHtmlFiles: quality.checkedHtmlFiles },
-    });
-    recordEvent(ctx, { type: "site.built", entityType: "site", entityId: site.id, payload: { outputPath: outDir } });
 
-    return {
-      site: get(site.id),
-      outputPath: outDir,
-      quality,
-      log: { stdout: result.stdout.slice(-2_000), stderr: result.stderr.slice(-2_000) },
-    };
+    try {
+      const logo = brandView.profile.logoPath
+        ? `/media/${copyAsset(brandView.profile.logoPath, mediaDir)}`
+        : null;
+      const gallery = content.gallery.map((item) => ({
+        src: `/media/${copyAsset(item.path, mediaDir)}`,
+        alt: item.alt,
+      }));
+
+      const data = {
+        siteId: site.id,
+        buildId,
+        environment,
+        demo: environment === "demo",
+        noindex: environment !== "production",
+        canonicalUrl,
+        brand: brandView.profile,
+        content,
+        layout: {
+          family: family.id,
+          heroVariant: family.heroVariant,
+          sections: family.sections,
+          cardStyle: family.cardStyle,
+          accentUsage: family.accentUsage,
+        },
+        media: { logo, gallery },
+      };
+      writeFileSync(join(workDir, "site.json"), JSON.stringify(data, null, 2), "utf8");
+
+      const astroBin = join(config.factoryDir, "node_modules", "astro", "astro.js");
+      const lock = await acquireFileLock(join(config.workDir, ".build.lock"), {
+        timeoutMs: config.buildTimeoutMs ?? 180_000,
+      });
+      let result: BuildCommandResult;
+      try {
+        mkdirSync(artifactDir, { recursive: true });
+        result = await runner({
+          command: process.execPath,
+          args: [astroBin, "build"],
+          cwd: config.factoryDir,
+          env: {
+            SITE_DATA: join(workDir, "site.json"),
+            SITE_OUT: artifactDir,
+            SITE_PUBLIC: publicDir,
+            SITE_ENVIRONMENT: environment,
+          },
+          timeoutMs: config.buildTimeoutMs ?? 180_000,
+        });
+      } finally {
+        lock.release();
+      }
+
+      if (result.exitCode !== 0) {
+        const log = `${result.stderr}\n${result.stdout}`.trim().slice(-4_000);
+        recordFailure(buildId, siteId, `Build falhou (exit ${result.exitCode}): ${log}`, "failed");
+        throw new BusinessRuleError(`Build do site falhou (exit ${result.exitCode}).`, { log, buildId });
+      }
+
+      const quality = auditBuildOutput(artifactDir, { environment });
+      const manifest = computeArtifactManifest(artifactDir);
+      if (!quality.ok) {
+        recordFailure(buildId, siteId, "Site reprovado na validação de qualidade.", "quality_failed", {
+          qualityJson: JSON.stringify(quality),
+          manifestJson: JSON.stringify(manifest),
+        });
+        throw new BusinessRuleError("Site reprovado na validação de qualidade.", quality);
+      }
+
+      const finishedAt = ctx.clock();
+      ctx.db
+        .update(siteBuilds)
+        .set({
+          status: "built",
+          manifestJson: JSON.stringify(manifest),
+          qualityJson: JSON.stringify(quality),
+          error: null,
+          finishedAt,
+        })
+        .where(eq(siteBuilds.id, buildId))
+        .run();
+      ctx.db
+        .update(sites)
+        .set({ buildStatus: "built", outputPath: artifactDir, lastBuildAt: finishedAt, lastBuildError: null, updatedAt: finishedAt })
+        .where(eq(sites.id, siteId))
+        .run();
+
+      recordAudit(ctx, {
+        actor: "codex",
+        action: "site.built",
+        entityType: "site",
+        entityId: siteId,
+        detail: { buildId, environment, outputPath: artifactDir, files: Object.keys(manifest).length },
+      });
+      recordEvent(ctx, {
+        type: "site.built",
+        entityType: "site",
+        entityId: siteId,
+        payload: { buildId, environment, outputPath: artifactDir },
+      });
+
+      return { build: getBuild(buildId), site: get(siteId), outputPath: artifactDir, quality, reused: false };
+    } catch (error) {
+      const row = ctx.db.select().from(siteBuilds).where(eq(siteBuilds.id, buildId)).get();
+      if (row?.status === "building") {
+        recordFailure(
+          buildId,
+          siteId,
+          error instanceof Error ? error.message : String(error),
+          "failed",
+        );
+      }
+      throw error;
+    } finally {
+      // Limpeza controlada: mídia temporária pública não pode vazar entre clientes.
+      rmSync(publicDir, { recursive: true, force: true });
+    }
   }
 
   return {
     get,
+    getBuild,
+    getLatestBuild,
 
     getContent(siteId: string): SiteContent {
       return parseContent(get(siteId));
     },
 
-    /** Atualiza metadados de deploy/publicação (Netlify). */
     updateDeployment(
       siteId: string,
       patch: {
         netlifySiteId?: string;
         deployStatus?: string;
         previewUrl?: string;
+        stagingUrl?: string;
         productionUrl?: string;
         indexable?: boolean;
       },
@@ -342,6 +567,7 @@ export function createSiteFactoryService(ctx: ServiceContext, deps: SiteFactoryO
           deployStatus: "none",
           netlifySiteId: null,
           previewUrl: null,
+          stagingUrl: null,
           productionUrl: null,
           indexable: false,
           createdAt: now,
@@ -358,7 +584,7 @@ export function createSiteFactoryService(ctx: ServiceContext, deps: SiteFactoryO
       return get(id);
     },
 
-    /** Alteração solicitada pelo cliente: nova versão do conteúdo, build pendente. */
+    /** Alteração solicitada pelo cliente: nova versão do conteúdo, builds anteriores preservados. */
     updateContent(siteId: string, content: unknown, note?: string): SiteRow {
       const site = get(siteId);
       const parsed = validateContentOrThrow(content);
@@ -383,11 +609,22 @@ export function createSiteFactoryService(ctx: ServiceContext, deps: SiteFactoryO
       return get(siteId);
     },
 
-    /** Gera o build Astro real do site (serializado por processo). */
-    generate(siteId: string) {
-      const run = buildChain.then(() => buildInternal(siteId));
+    /** Gera build imutável do ambiente (padrão demo). Serializado por processo + lock de arquivo. */
+    generate(siteId: string, options: GenerateSiteOptions = {}) {
+      const run = buildChain.then(() => buildInternal(siteId, options));
       buildChain = run.catch(() => undefined);
       return run;
+    },
+
+    listBuilds(filter: { siteId?: string; environment?: SiteEnvironment; status?: string; limit?: number } = {}): SiteBuildRow[] {
+      const conditions: SQL[] = [];
+      if (filter.siteId) conditions.push(eq(siteBuilds.siteId, filter.siteId));
+      if (filter.environment) conditions.push(eq(siteBuilds.environment, filter.environment));
+      if (filter.status) conditions.push(eq(siteBuilds.status, filter.status));
+      const limit = Math.min(Math.max(filter.limit ?? 50, 1), 200);
+      const query = ctx.db.select().from(siteBuilds);
+      const withWhere = conditions.length > 0 ? query.where(and(...conditions)) : query;
+      return withWhere.orderBy(desc(siteBuilds.createdAt)).limit(limit).all();
     },
 
     list(filter: { leadId?: string; buildStatus?: string; limit?: number } = {}): SiteRow[] {

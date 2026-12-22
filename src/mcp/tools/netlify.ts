@@ -30,6 +30,16 @@ export function registerNetlifyTools(server: McpServer, services: Services): voi
   );
 
   server.registerTool(
+    "site_publish_staging",
+    {
+      description:
+        "Publica o build STAGING no Netlify para aprovação do cliente (noindex, sem aviso de demonstração comercial).",
+      inputSchema: { siteId: z.string().min(1) },
+    },
+    async ({ siteId }) => runTool(() => services.netlify.publishStaging(siteId)),
+  );
+
+  server.registerTool(
     "site_publish_production",
     {
       description:

@@ -99,11 +99,21 @@ describe("hospedagem Netlify (integração com provedor fake)", () => {
         },
         runner: async (input) => {
           const out = input.env.SITE_OUT!;
+          const environment = input.env.SITE_ENVIRONMENT ?? "demo";
+          const isProduction = environment === "production";
           mkdirSync(out, { recursive: true });
           writeFileSync(
             join(out, "index.html"),
-            '<html><head><meta name="robots" content="noindex, nofollow"></head><body>ok</body></html>',
+            `<html><head>${
+              isProduction
+                ? '<link rel="canonical" href="https://cliente.com.br/">'
+                : '<meta name="robots" content="noindex, nofollow">'
+            }<meta name="luminor-environment" content="${environment}"></head><body>ok</body></html>`,
           );
+          if (isProduction) {
+            writeFileSync(join(out, "robots.txt"), "User-agent: *\nAllow: /\n");
+            writeFileSync(join(out, "sitemap.xml"), "<urlset></urlset>");
+          }
           return { exitCode: 0, stdout: "built", stderr: "" };
         },
       },
@@ -129,20 +139,24 @@ describe("hospedagem Netlify (integração com provedor fake)", () => {
     return { lead, site: ctx.services.siteFactory.get(site.id) };
   }
 
-  async function fullyPaidDeal(leadId: string): Promise<string> {
+  async function createDeal(leadId: string): Promise<string> {
     const deal = ctx.services.deals.create({ leadId, modality: "full" });
     ctx.services.deals.transition(deal.id, "proposal_sent");
     ctx.services.deals.transition(deal.id, "contract_signed");
     ctx.services.deals.transition(deal.id, "awaiting_payment");
-    ctx.services.payments.registerInstructionsSent({ dealId: deal.id });
-    const conversation = ctx.services.conversations.ensureConversation(leadId);
-    const reported = ctx.services.payments.reportReceived({ dealId: deal.id, conversationId: conversation.id });
-    ctx.services.payments.adminConfirmPayment({ paymentId: reported.payment.id, authorization: adminAuth() });
     return deal.id;
   }
 
-  async function configureDomain(leadId: string, fqdn = "cliente.com.br") {
-    const domain = ctx.services.domains.register({ leadId, fqdn, actor: "human:test" });
+  async function payDeal(dealId: string, leadId: string): Promise<void> {
+    ctx.services.payments.registerInstructionsSent({ dealId });
+    const conversation = ctx.services.conversations.ensureConversation(leadId);
+    const reported = ctx.services.payments.reportReceived({ dealId, conversationId: conversation.id });
+    ctx.services.payments.adminConfirmPayment({ paymentId: reported.payment.id, authorization: adminAuth() });
+  }
+
+  async function activateDomain(leadId: string, fqdn = "cliente.com.br") {
+    const existing = ctx.services.domains.list({ leadId })[0];
+    const domain = existing ?? ctx.services.domains.register({ leadId, fqdn, actor: "human:test" });
     ctx.services.domains.linkNetlify(domain.id, true, "human:test");
     return ctx.services.domains.setHttpsValid(domain.id, true, "human:test");
   }
@@ -169,19 +183,42 @@ describe("hospedagem Netlify (integração com provedor fake)", () => {
     await expect(ctx.services.netlify.publishDemo(site.id)).rejects.toThrow(/build/i);
   });
 
-  it("bloqueia publicação definitiva sem pagamento, domínio e HTTPS", async () => {
+  it("bloqueia publicação definitiva sem pagamento, domínio, HTTPS e build de produção", async () => {
     const { lead, site } = await builtSite();
-    const dealId = await fullyPaidDeal(lead.id);
+    const dealId = await createDeal(lead.id);
+    ctx.services.domains.register({ leadId: lead.id, fqdn: "cliente.com.br", actor: "human:test" });
+    await ctx.services.siteFactory.generate(site.id, { environment: "production" });
 
     await expect(ctx.services.netlify.publishProduction({ siteId: site.id, dealId })).rejects.toThrow(
       /Publicação definitiva bloqueada/,
     );
 
-    await configureDomain(lead.id);
+    await payDeal(dealId, lead.id);
+    await activateDomain(lead.id);
     const published = await ctx.services.netlify.publishProduction({ siteId: site.id, dealId });
     expect(published.site.deployStatus).toBe("production_published");
     expect(published.site.indexable).toBe(true);
     expect(published.site.productionUrl).toBe("https://cliente.com.br");
+    expect(published.build.environment).toBe("production");
+  });
+
+  it("não publica um artefato demo como produção", async () => {
+    const { lead, site } = await builtSite();
+    const dealId = await createDeal(lead.id);
+    await payDeal(dealId, lead.id);
+    await activateDomain(lead.id);
+    await expect(ctx.services.netlify.publishProduction({ siteId: site.id, dealId })).rejects.toThrow(
+      /build production/,
+    );
+  });
+
+  it("publica staging para aprovação sem indexação", async () => {
+    const { site } = await builtSite();
+    await ctx.services.siteFactory.generate(site.id, { environment: "staging" });
+    const staging = await ctx.services.netlify.publishStaging(site.id);
+    expect(staging.site.deployStatus).toBe("staging_published");
+    expect(staging.site.stagingUrl).toContain("netlify.app");
+    expect(staging.build.environment).toBe("staging");
   });
 
   it("exige domínio registrado no CRM para configurar no Netlify", async () => {
@@ -205,7 +242,7 @@ describe("hospedagem Netlify (integração com provedor fake)", () => {
 
   it("valida HTTPS e atualiza o domínio do CRM", async () => {
     const { lead, site } = await builtSite();
-    const domain = await configureDomain(lead.id);
+    const domain = await activateDomain(lead.id);
     expect(domain.httpsValid).toBe(true);
     await ctx.services.netlify.ensureSite(site.id);
     const ssl = await ctx.services.netlify.validateHttps(site.id);

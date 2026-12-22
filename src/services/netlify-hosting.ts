@@ -7,6 +7,7 @@ import { recordAudit, recordEvent } from "./audit.js";
 import type { ServiceContext } from "./context.js";
 import type { DealService } from "./deals.js";
 import type { DomainService } from "./domains.js";
+import type { SiteEnvironment } from "./site-factory.js";
 import type { SiteFactoryService, SiteRow } from "./site-factory.js";
 
 export interface NetlifyHostingOptions {
@@ -58,13 +59,18 @@ export function createNetlifyHostingService(ctx: ServiceContext, deps: NetlifyHo
     return { site: updated, hosted };
   }
 
-  function requireBuilt(site: SiteRow): asserts site is SiteRow & { outputPath: string } {
-    if (site.buildStatus !== "built" || !site.outputPath) {
-      throw new BusinessRuleError("Gere o build do site antes de publicar.", {
-        siteId: site.id,
-        buildStatus: site.buildStatus,
-      });
+  /**
+   * Publicação só usa o artefato do ambiente correto: um build demo nunca vira produção.
+   */
+  function requireBuiltEnvironment(siteId: string, environment: SiteEnvironment) {
+    const build = deps.siteFactory.getLatestBuild(siteId, environment);
+    if (!build || build.status !== "built" || !build.outputPath) {
+      throw new BusinessRuleError(
+        `Nenhum build ${environment} aprovado para publicação. Gere o site nesse ambiente antes.`,
+        { siteId, environment, buildStatus: build?.status ?? "none" },
+      );
     }
+    return build;
   }
 
   return {
@@ -84,13 +90,12 @@ export function createNetlifyHostingService(ctx: ServiceContext, deps: NetlifyHo
     ensureSite,
 
     async publishDemo(siteId: string) {
-      const site = deps.siteFactory.get(siteId);
-      requireBuilt(site);
+      const build = requireBuiltEnvironment(siteId, "demo");
       const { hosted } = await ensureSite(siteId);
       const deploy = await deps.hosting.deployDirectory({
         siteId: hosted.siteId,
-        directory: site.outputPath,
-        title: `Demonstração v${site.version}`,
+        directory: build.outputPath!,
+        title: `Demonstração v${build.version}`,
         draft: false,
       });
       const updated = deps.siteFactory.updateDeployment(siteId, {
@@ -102,15 +107,39 @@ export function createNetlifyHostingService(ctx: ServiceContext, deps: NetlifyHo
         action: "netlify.demo_published",
         entityType: "site",
         entityId: siteId,
-        detail: { deployId: deploy.deployId, deployUrl: deploy.deployUrl, state: deploy.state },
+        detail: { buildId: build.id, deployId: deploy.deployId, deployUrl: deploy.deployUrl, state: deploy.state },
       });
       recordEvent(ctx, { type: "site.demo_published", entityType: "site", entityId: siteId, payload: { deployUrl: deploy.deployUrl } });
-      return { site: updated, hosted, deploy };
+      return { site: updated, hosted, deploy, build };
+    },
+
+    /** Publica a versão STAGING para aprovação do cliente, sem indexação. */
+    async publishStaging(siteId: string) {
+      const build = requireBuiltEnvironment(siteId, "staging");
+      const { hosted } = await ensureSite(siteId);
+      const deploy = await deps.hosting.deployDirectory({
+        siteId: hosted.siteId,
+        directory: build.outputPath!,
+        title: `Aprovação v${build.version}`,
+        draft: false,
+      });
+      const updated = deps.siteFactory.updateDeployment(siteId, {
+        deployStatus: "staging_published",
+        stagingUrl: deploy.deployUrl || hosted.url,
+      });
+      recordAudit(ctx, {
+        actor: "codex",
+        action: "netlify.staging_published",
+        entityType: "site",
+        entityId: siteId,
+        detail: { buildId: build.id, deployId: deploy.deployId },
+      });
+      return { site: updated, hosted, deploy, build };
     },
 
     async publishProduction(input: { siteId: string; dealId?: string }) {
       const site = deps.siteFactory.get(input.siteId);
-      requireBuilt(site);
+      const build = requireBuiltEnvironment(site.id, "production");
 
       const dealId = input.dealId ?? site.dealId;
       if (!dealId) {
@@ -138,8 +167,8 @@ export function createNetlifyHostingService(ctx: ServiceContext, deps: NetlifyHo
       }
       const deploy = await deps.hosting.deployDirectory({
         siteId: hosted.siteId,
-        directory: site.outputPath,
-        title: `Produção v${site.version}`,
+        directory: build.outputPath!,
+        title: `Produção v${build.version}`,
         draft: false,
       });
       const updated = deps.siteFactory.updateDeployment(site.id, {
@@ -152,10 +181,10 @@ export function createNetlifyHostingService(ctx: ServiceContext, deps: NetlifyHo
         action: "netlify.production_published",
         entityType: "site",
         entityId: site.id,
-        detail: { dealId: deal.id, deployId: deploy.deployId, domain: domain.fqdn },
+        detail: { dealId: deal.id, buildId: build.id, deployId: deploy.deployId, domain: domain.fqdn },
       });
       recordEvent(ctx, { type: "site.production_published", entityType: "site", entityId: site.id, payload: { deployUrl: deploy.deployUrl } });
-      return { site: updated, hosted, deploy };
+      return { site: updated, hosted, deploy, build };
     },
 
     async status(siteId: string) {

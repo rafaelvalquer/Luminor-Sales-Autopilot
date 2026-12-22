@@ -38,7 +38,11 @@ export interface ContentData {
 
 export interface SiteData {
   siteId: string;
+  buildId: string;
+  environment: "demo" | "staging" | "production";
   demo: boolean;
+  noindex: boolean;
+  canonicalUrl: string | null;
   brand: BrandData;
   content: ContentData;
   layout: {

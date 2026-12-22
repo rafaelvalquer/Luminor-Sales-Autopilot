@@ -129,12 +129,15 @@ cd ..
 ```
 
 - O perfil visual do lead precisa existir e estar **validado** (`brand_profile_validate`).
-- `site_create` grava o projeto; `site_generate` executa o build Astro real.
-- Dados de cada build: `data/site-work/<siteId>/site.json`.
-- Saída: `sites-out/<siteId>` (HTML/CSS estático, `noindex` obrigatório em demonstrações).
-- Imagens só podem vir de `data/media` ou `assets/`; são copiadas para `site-factory/public/media/<siteId>`.
-- A validação pós-build reprova links internos quebrados, ausência de `noindex` e vazamento de segredos.
-- O build é serializado; sites de clientes diferentes não são publicados no mesmo endereço.
+- `site_create` grava o projeto; `site_generate` executa o build Astro no ambiente escolhido
+  (`demo`, `staging` ou `production`).
+- Dados de cada build: `data/site-work/<buildId>/site.json`.
+- Artefatos imutáveis: `sites-out/<siteId>/<ambiente>/v<versão>-<hash>-<sufixo>`.
+- Produção exige domínio registrado e gera canonical + `robots.txt` + `sitemap.xml`; demo/staging são `noindex`.
+- Imagens só podem vir de `data/media` ou `assets/`; cada build recebe uma pasta pública isolada.
+- A validação pós-build reprova ambiente divergente, robôs incorretos, canonical ausente em produção,
+  links internos quebrados e vazamento de segredos.
+- Builds são serializados por processo e por lock de arquivo entre processos; artefatos antigos nunca são sobrescritos.
 
 ## Prospecção de leads
 

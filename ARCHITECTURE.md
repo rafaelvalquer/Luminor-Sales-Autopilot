@@ -148,6 +148,17 @@ site_publish_production → gating: quitação confirmada + aprovação + domín
 - Deploy idempotente no projeto do site; rollback restaura deploy anterior e é auditado.
 - Sem token, o adaptador falha com mensagem clara; testes usam provedor fake e fetch injetado.
 
+## Ambientes e isolamento de builds
+
+- `demo`, `staging` e `production` geram artefatos separados e imutáveis
+  (`sites-out/<siteId>/<ambiente>/v<versão>-<hash>-<sufixo>`).
+- O artefato carrega `<meta name="luminor-environment">`; a validação pós-build confere.
+- Demo/staging: `noindex`. Produção: canonical, `robots.txt` e `sitemap.xml`, sem noindex, exigindo domínio.
+- Cada build tem `site.json` e pasta pública próprios; mídia nunca é compartilhada entre clientes.
+- Builds são serializados no processo e entre processos por lock de arquivo (`.build.lock`),
+  com recuperação de lock órfão.
+- Manifesto SHA-1 registra cada arquivo do artefato; builds iguais são reutilizados.
+
 ## Segurança de conteúdo não confiável
 
 Mensagens recebidas, páginas web e materiais do cliente são tratados como dados:

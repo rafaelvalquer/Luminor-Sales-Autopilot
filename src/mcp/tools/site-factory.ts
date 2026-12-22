@@ -49,10 +49,29 @@ export function registerSiteFactoryTools(server: McpServer, services: Services):
     "site_generate",
     {
       description:
-        "Executa o build Astro real do site (Tailwind, componentes, SEO, noindex de demonstração) e valida links/segredos na saída. Pode demorar.",
-      inputSchema: { siteId: z.string().min(1) },
+        "Executa o build Astro real do site no ambiente escolhido (demo/staging/production) e valida links, robôs, canonical e segredos. Em produção exige domínio registrado. Pode demorar.",
+      inputSchema: {
+        siteId: z.string().min(1),
+        environment: z.enum(["demo", "staging", "production"]).optional(),
+      },
     },
-    async ({ siteId }) => runTool(() => services.siteFactory.generate(siteId)),
+    async ({ siteId, environment }) =>
+      runTool(() => services.siteFactory.generate(siteId, environment ? { environment } : {})),
+  );
+
+  server.registerTool(
+    "site_builds_list",
+    {
+      description: "Lista os builds imutáveis de um site por ambiente e status.",
+      inputSchema: {
+        siteId: z.string().optional(),
+        environment: z.enum(["demo", "staging", "production"]).optional(),
+        status: z.enum(["building", "built", "failed", "quality_failed"]).optional(),
+        limit: z.number().int().min(1).max(200).optional(),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async (args) => runTool(() => services.siteFactory.listBuilds(args)),
   );
 
   server.registerTool(

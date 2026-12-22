@@ -2,7 +2,7 @@
 
 **Última atualização:** 2026-12-22 (revisão de escopo: PIX manual, sem gateway externo)
 **Fase atual:** P0–P3 concluídas; P4 parcial; P5 (núcleo) e P6 concluídas; núcleo de P9 implementado; P7/P15 em progresso (Brand Intelligence e Site Factory funcionais).
-**Qualidade:** `npm run typecheck` limpo; `npm test` com 22 arquivos e 148 testes passando.
+**Qualidade:** `npm run typecheck` limpo; `npm test` com 23 arquivos e 156 testes passando.
 
 ## Entregue
 
@@ -68,6 +68,15 @@
 - Toda demonstração é `noindex` e identificada como proposta não oficial; sem fotos/depoimentos inventados.
 - Ferramentas MCP: `site_create`, `site_update_content`, `site_generate`, `site_get`, `site_list`, `layout_families_list`.
 - Teste automatizado executa um build Astro real quando as dependências da fábrica estão instaladas.
+
+### P7/P15 - Ambientes e isolamento de builds
+- Ambientes explícitos: `demo`, `staging` e `production`, com marcador `<meta name="luminor-environment">` validado no artefato.
+- DEMO: noindex, aviso de proposta não oficial. STAGING: noindex e faixa de aprovação. PRODUCTION: sem noindex, canonical obrigatório, `robots.txt` e `sitemap.xml`, exigindo domínio registrado.
+- Builds imutáveis em `sites-out/<siteId>/<ambiente>/v<versão>-<hash>-<sufixo>`, com manifesto SHA-1 por arquivo.
+- Isolamento por build: diretório de trabalho e pasta pública próprios (`SITE_PUBLIC`), sem vazamento de mídia entre clientes.
+- Concorrência protegida dentro do processo e entre processos por lock de arquivo com recuperação de lock órfão.
+- Idempotência por conteúdo + marca + ambiente; falhas registradas sem sobrescrever artefatos anteriores.
+- Limpeza controlada da pasta pública temporária; metadados do build preservados para auditoria.
 
 ### P8 - Netlify (núcleo implementado)
 - Cliente da API Netlify: criação de site, consulta, listagem, deploy por digest (upload só do necessário), polling, rollback, domínio próprio e SSL.
