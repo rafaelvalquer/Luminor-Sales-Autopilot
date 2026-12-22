@@ -1,0 +1,61 @@
+# Luminor Sales Autopilot
+
+Automação comercial local da **Luminor Software**, operada pelo **Codex** via MCP.
+Não é um SaaS: é uma ferramenta interna, local, em Windows, com memória persistente e regras
+comerciais rígidas.
+
+## O que o sistema faz
+
+- Mantém CRM, conversas, leads, negócios, pagamentos, domínios e renovações em SQLite.
+- Expõe ferramentas MCP para o Codex pesquisar, negociar, vender e entregar sites.
+- Continua recebendo mensagens e registrando tarefas quando o Codex está fechado (gateway).
+- Impõe regras comerciais: R$ 297,00 no primeiro ano, entrada + saldo de R$ 148,50, renovação de
+  R$ 99,00, sem descontos, publicação definitiva só após quitação confirmada pelo gateway.
+
+## Stack
+
+Node.js LTS + TypeScript, Fastify, MCP TypeScript SDK, SQLite (WAL) + Drizzle ORM, Zod, Pino,
+Vitest. Astro/Tailwind (Site Factory), React/Vite (dashboard) e whatsapp-web.js entram nas fases
+seguintes.
+
+## Início rápido
+
+```powershell
+npm install
+Copy-Item .env.example .env   # configure o token interno
+npm run db:migrate
+npm run typecheck
+npm test
+npm run mcp                  # servidor MCP via stdio para o Codex
+npm run api                  # API local em 127.0.0.1:4780
+```
+
+Instalação automatizada: `powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1`.
+
+## Estado atual
+
+Fases **P0–P3 concluídas** e **P4 iniciada**. O que existe é código real e testado: domínio
+comercial, 14 tabelas, fila de tarefas, 30 ferramentas MCP, API base com pausa geral.
+Ainda pendentes: gateway WhatsApp, dashboard, Site Factory, adaptadores Asaas/Netlify e domínios.
+
+Detalhes e bloqueios externos em `PROJECT_STATUS.md` e `MASTER_DEVELOPMENT_PLAN.md`.
+
+## Documentação
+
+| Documento | Conteúdo |
+| --- | --- |
+| `AGENTS.md` | Instruções permanentes para sessões do Codex |
+| `MASTER_DEVELOPMENT_PLAN.md` | Fases P0–P19 |
+| `PROJECT_STATUS.md` | Estado real, próximos passos, bloqueios |
+| `ARCHITECTURE.md` | Processos, camadas e fluxo de dados |
+| `BUSINESS_RULES.md` | Regras comerciais definitivas |
+| `SALES_PLAYBOOK.md` | Conduta comercial e objeções |
+| `SECURITY.md` | Modelo de ameaça e controles |
+| `OPERATIONS_MANUAL.md` | Instalação, operação, backup, troubleshooting |
+| `TEST_MATRIX.md` | Cobertura automatizada e homologações pendentes |
+
+## Aviso
+
+O conector de WhatsApp previsto é **não oficial** e deve ser usado somente com autorização e dentro
+das regras aplicáveis, sem evasão de restrições ou disparos não solicitados. O sistema não realiza
+contatos, cobranças ou publicações reais sem autorização de produção.

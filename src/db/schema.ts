@@ -1,0 +1,297 @@
+import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+
+/**
+ * Schema SQLite do Luminor Sales Autopilot (Drizzle ORM).
+ * Convenções:
+ * - ids com prefixo de entidade;
+ * - timestamps em epoch milissegundos;
+ * - dinheiro em centavos (integer);
+ * - JSON em colunas *_json, validado na borda.
+ */
+
+function timestamps() {
+  return {
+    createdAt: integer("created_at").notNull(),
+    updatedAt: integer("updated_at").notNull(),
+  };
+}
+
+export const settings = sqliteTable("settings", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
+  updatedAt: integer("updated_at").notNull(),
+});
+
+export const campaigns = sqliteTable(
+  "campaigns",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    status: text("status").notNull().default("active"),
+    targetCity: text("target_city"),
+    targetState: text("target_state"),
+    targetSegment: text("target_segment"),
+    goalLeads: integer("goal_leads").notNull().default(0),
+    notes: text("notes"),
+    ...timestamps(),
+  },
+  (t) => [index("campaigns_status_idx").on(t.status)],
+);
+
+export const leads = sqliteTable(
+  "leads",
+  {
+    id: text("id").primaryKey(),
+    campaignId: text("campaign_id").references(() => campaigns.id),
+    companyName: text("company_name").notNull(),
+    contactName: text("contact_name"),
+    phoneE164: text("phone_e164"),
+    whatsappId: text("whatsapp_id"),
+    email: text("email"),
+    city: text("city"),
+    state: text("state"),
+    segment: text("segment"),
+    websiteUrl: text("website_url"),
+    hasWebsite: integer("has_website", { mode: "boolean" }).notNull().default(false),
+    instagramUrl: text("instagram_url"),
+    googleBusinessUrl: text("google_business_url"),
+    source: text("source").notNull(),
+    sourceUrl: text("source_url"),
+    evidenceJson: text("evidence_json").notNull().default("{}"),
+    leadScore: integer("lead_score").notNull().default(0),
+    scoreBreakdownJson: text("score_breakdown_json").notNull().default("[]"),
+    status: text("status").notNull().default("new"),
+    contactAuthorized: integer("contact_authorized", { mode: "boolean" }).notNull().default(false),
+    consentSource: text("consent_source"),
+    consentAt: integer("consent_at"),
+    doNotContact: integer("do_not_contact", { mode: "boolean" }).notNull().default(false),
+    doNotContactReason: text("do_not_contact_reason"),
+    dedupeKey: text("dedupe_key").notNull(),
+    notes: text("notes"),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex("leads_dedupe_key_uq").on(t.dedupeKey),
+    index("leads_status_idx").on(t.status),
+    index("leads_campaign_idx").on(t.campaignId),
+    index("leads_score_idx").on(t.leadScore),
+  ],
+);
+
+export const conversations = sqliteTable(
+  "conversations",
+  {
+    id: text("id").primaryKey(),
+    leadId: text("lead_id")
+      .notNull()
+      .references(() => leads.id),
+    channel: text("channel").notNull().default("whatsapp"),
+    status: text("status").notNull().default("open"),
+    pauseReason: text("pause_reason"),
+    summary: text("summary"),
+    lastMessageAt: integer("last_message_at"),
+    unreadCount: integer("unread_count").notNull().default(0),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex("conversations_lead_channel_uq").on(t.leadId, t.channel),
+    index("conversations_status_idx").on(t.status),
+  ],
+);
+
+export const messages = sqliteTable(
+  "messages",
+  {
+    id: text("id").primaryKey(),
+    conversationId: text("conversation_id")
+      .notNull()
+      .references(() => conversations.id),
+    leadId: text("lead_id")
+      .notNull()
+      .references(() => leads.id),
+    direction: text("direction").notNull(),
+    channel: text("channel").notNull().default("whatsapp"),
+    externalId: text("external_id"),
+    body: text("body").notNull(),
+    mediaType: text("media_type"),
+    mediaPath: text("media_path"),
+    status: text("status").notNull().default("received"),
+    isUntrusted: integer("is_untrusted", { mode: "boolean" }).notNull().default(true),
+    riskFlagsJson: text("risk_flags_json").notNull().default("[]"),
+    sentBy: text("sent_by"),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("messages_channel_external_uq").on(t.channel, t.externalId),
+    index("messages_conversation_idx").on(t.conversationId, t.createdAt),
+    index("messages_lead_idx").on(t.leadId),
+  ],
+);
+
+export const deals = sqliteTable(
+  "deals",
+  {
+    id: text("id").primaryKey(),
+    leadId: text("lead_id")
+      .notNull()
+      .references(() => leads.id),
+    campaignId: text("campaign_id").references(() => campaigns.id),
+    stage: text("stage").notNull().default("draft"),
+    modality: text("modality"),
+    totalCents: integer("total_cents").notNull().default(29700),
+    paidCents: integer("paid_cents").notNull().default(0),
+    clientApprovedAt: integer("client_approved_at"),
+    status: text("status").notNull().default("open"),
+    lostReason: text("lost_reason"),
+    ...timestamps(),
+  },
+  (t) => [index("deals_lead_idx").on(t.leadId), index("deals_stage_idx").on(t.stage)],
+);
+
+export const sites = sqliteTable(
+  "sites",
+  {
+    id: text("id").primaryKey(),
+    leadId: text("lead_id")
+      .notNull()
+      .references(() => leads.id),
+    dealId: text("deal_id").references(() => deals.id),
+    name: text("name").notNull(),
+    templateFamily: text("template_family"),
+    brandProfileJson: text("brand_profile_json").notNull().default("{}"),
+    buildStatus: text("build_status").notNull().default("pending"),
+    deployStatus: text("deploy_status").notNull().default("none"),
+    netlifySiteId: text("netlify_site_id"),
+    previewUrl: text("preview_url"),
+    productionUrl: text("production_url"),
+    indexable: integer("indexable", { mode: "boolean" }).notNull().default(false),
+    ...timestamps(),
+  },
+  (t) => [index("sites_lead_idx").on(t.leadId)],
+);
+
+export const payments = sqliteTable(
+  "payments",
+  {
+    id: text("id").primaryKey(),
+    dealId: text("deal_id").references(() => deals.id),
+    leadId: text("lead_id").references(() => leads.id),
+    kind: text("kind").notNull(),
+    provider: text("provider").notNull().default("asaas"),
+    externalId: text("external_id"),
+    amountCents: integer("amount_cents").notNull(),
+    status: text("status").notNull().default("pending"),
+    billingType: text("billing_type"),
+    invoiceUrl: text("invoice_url"),
+    dueDate: text("due_date"),
+    paidAt: integer("paid_at"),
+    confirmedBy: text("confirmed_by"),
+    gatewayEventId: text("gateway_event_id"),
+    idempotencyKey: text("idempotency_key").notNull(),
+    rawJson: text("raw_json"),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex("payments_idempotency_uq").on(t.idempotencyKey),
+    uniqueIndex("payments_gateway_event_uq").on(t.gatewayEventId),
+    uniqueIndex("payments_external_uq").on(t.provider, t.externalId),
+    index("payments_deal_idx").on(t.dealId),
+    index("payments_status_idx").on(t.status),
+  ],
+);
+
+export const domains = sqliteTable(
+  "domains",
+  {
+    id: text("id").primaryKey(),
+    leadId: text("lead_id")
+      .notNull()
+      .references(() => leads.id),
+    fqdn: text("fqdn").notNull(),
+    registrar: text("registrar").notNull().default("manual"),
+    status: text("status").notNull().default("planned"),
+    netlifyLinked: integer("netlify_linked", { mode: "boolean" }).notNull().default(false),
+    httpsValid: integer("https_valid", { mode: "boolean" }).notNull().default(false),
+    registeredAt: integer("registered_at"),
+    expiresAt: integer("expires_at"),
+    autoRenew: integer("auto_renew", { mode: "boolean" }).notNull().default(false),
+    dnsJson: text("dns_json").notNull().default("{}"),
+    notes: text("notes"),
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex("domains_fqdn_uq").on(t.fqdn), index("domains_lead_idx").on(t.leadId)],
+);
+
+export const renewals = sqliteTable(
+  "renewals",
+  {
+    id: text("id").primaryKey(),
+    domainId: text("domain_id")
+      .notNull()
+      .references(() => domains.id),
+    amountCents: integer("amount_cents").notNull().default(9900),
+    status: text("status").notNull().default("scheduled"),
+    dueAt: integer("due_at").notNull(),
+    paymentId: text("payment_id").references(() => payments.id),
+    ...timestamps(),
+  },
+  (t) => [index("renewals_due_idx").on(t.status, t.dueAt)],
+);
+
+export const tasks = sqliteTable(
+  "tasks",
+  {
+    id: text("id").primaryKey(),
+    type: text("type").notNull(),
+    payloadJson: text("payload_json").notNull().default("{}"),
+    status: text("status").notNull().default("pending"),
+    priority: integer("priority").notNull().default(50),
+    dueAt: integer("due_at"),
+    attempts: integer("attempts").notNull().default(0),
+    maxAttempts: integer("max_attempts").notNull().default(3),
+    lastError: text("last_error"),
+    dedupeKey: text("dedupe_key"),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex("tasks_dedupe_uq").on(t.dedupeKey),
+    index("tasks_status_idx").on(t.status, t.priority, t.dueAt),
+  ],
+);
+
+export const auditLog = sqliteTable(
+  "audit_log",
+  {
+    id: text("id").primaryKey(),
+    actor: text("actor").notNull(),
+    action: text("action").notNull(),
+    entityType: text("entity_type"),
+    entityId: text("entity_id"),
+    detailJson: text("detail_json").notNull().default("{}"),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [
+    index("audit_entity_idx").on(t.entityType, t.entityId),
+    index("audit_created_idx").on(t.createdAt),
+  ],
+);
+
+export const idempotencyKeys = sqliteTable("idempotency_keys", {
+  key: text("key").primaryKey(),
+  operation: text("operation").notNull(),
+  resultJson: text("result_json"),
+  createdAt: integer("created_at").notNull(),
+});
+
+export const events = sqliteTable(
+  "events",
+  {
+    id: text("id").primaryKey(),
+    type: text("type").notNull(),
+    entityType: text("entity_type"),
+    entityId: text("entity_id"),
+    payloadJson: text("payload_json").notNull().default("{}"),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [index("events_type_idx").on(t.type), index("events_created_idx").on(t.createdAt)],
+);

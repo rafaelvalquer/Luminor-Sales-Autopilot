@@ -1,0 +1,37 @@
+#!/usr/bin/env node
+import "dotenv/config";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { loadEnv } from "../config/env.js";
+import { openDatabase } from "../db/client.js";
+import { createServices } from "../services/app.js";
+import { createMcpServer } from "./server.js";
+
+/**
+ * Entrada MCP via stdio, usada pelo Codex.
+ * IMPORTANTE: nada pode ser escrito em stdout além do protocolo; logs vão para stderr.
+ */
+const env = loadEnv();
+const handle = openDatabase({ path: env.LUMINOR_DB_PATH });
+const services = createServices({
+  db: handle.db,
+  automationPausedByDefault: env.LUMINOR_AUTOMATION_PAUSED,
+});
+const server = createMcpServer({ services });
+const transport = new StdioServerTransport();
+
+await server.connect(transport);
+
+let shuttingDown = false;
+const shutdown = async (): Promise<void> => {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  try {
+    await server.close();
+  } finally {
+    handle.close();
+    process.exit(0);
+  }
+};
+
+process.on("SIGINT", () => void shutdown());
+process.on("SIGTERM", () => void shutdown());
