@@ -1,6 +1,6 @@
 ---
 import SectionHeading from "./SectionHeading.astro";
-import type { SiteData } from "../lib/site";
+import { monogram, type SiteData } from "../lib/site";
 
 interface Props {
   site: SiteData;
@@ -10,49 +10,57 @@ const { site } = Astro.props;
 const variant = site.layout.variants.about ?? "columns";
 const about = site.content.about;
 const image = site.media.gallery[0];
+const radius =
+  site.layout.cardStyle === "square" ? "rounded-none" : site.layout.cardStyle === "soft" ? "rounded-[2.5rem]" : "rounded-[2rem]";
 ---
 
 {
   about && (
     <section id="sobre" class="section">
       {variant === "columns" && (
-        <div class="wrap grid items-start gap-10 md:grid-cols-[1fr_1.2fr]">
+        <div class="wrap grid items-start gap-10 md:grid-cols-[0.9fr_1.1fr] md:gap-16">
           <SectionHeading eyebrow="Sobre" title={about.title} />
-          <div class="prose-brand space-y-4 text-base opacity-85">
+          <div class="prose-brand space-y-5 text-base opacity-85">
             {about.paragraphs.map((paragraph) => <p>{paragraph}</p>)}
             {site.brand.positioning && (
-              <p class="border-l-4 border-[var(--brand-primary)] pl-4 font-medium italic">{site.brand.positioning.value}</p>
+              <p class="border-l-2 border-[var(--brand-primary)] pl-5 font-heading text-xl font-medium italic leading-snug">
+                {site.brand.positioning.value}
+              </p>
             )}
           </div>
         </div>
       )}
 
       {variant === "statement" && (
-        <div class="wrap max-w-4xl text-center">
+        <div class="wrap max-w-5xl text-center">
           <p class="eyebrow text-[var(--brand-primary)]">Sobre</p>
-          <p class="mt-6 font-heading text-3xl font-semibold leading-snug md:text-4xl">
+          <p class="display mt-8 text-4xl md:text-6xl">
             {site.brand.positioning?.value ?? about.paragraphs[0]}
           </p>
-          <div class="mt-10 grid gap-6 text-left text-sm leading-relaxed opacity-80 sm:grid-cols-2">
+          <div class="mx-auto mt-12 grid max-w-3xl gap-6 text-left text-sm leading-relaxed opacity-80 sm:grid-cols-2">
             {about.paragraphs.map((paragraph) => <p>{paragraph}</p>)}
           </div>
         </div>
       )}
 
       {variant === "split" && (
-        <div class="wrap grid items-center gap-10 md:grid-cols-2">
-          <div class="prose-brand space-y-4 text-base opacity-85">
+        <div class="wrap grid items-center gap-12 md:grid-cols-2 md:gap-16">
+          <div class="prose-brand space-y-5 text-base opacity-85">
             <SectionHeading eyebrow="Sobre" title={about.title} />
             {about.paragraphs.map((paragraph) => <p>{paragraph}</p>)}
           </div>
-          <div class="relative aspect-[4/3] overflow-hidden rounded-[2rem] bg-[var(--brand-primary)]/10">
+          <div class:list={["relative aspect-[4/5] overflow-hidden bg-[var(--brand-primary)]/10 media-zoom card-shadow", radius]}>
             {image ? (
               <img src={image.src} alt={image.alt} loading="lazy" class="h-full w-full object-cover" />
             ) : (
               <div class="grain grid h-full place-items-center bg-[var(--brand-primary)] text-white">
-                <span class="font-heading text-6xl font-bold">{site.brand.companyName.value.slice(0, 2).toUpperCase()}</span>
+                <span class="font-heading text-7xl font-bold">{monogram(site.brand.companyName.value)}</span>
               </div>
             )}
+            <div class="absolute bottom-5 left-5 rounded-2xl bg-white/95 px-5 py-4 text-[var(--brand-text)] shadow-lg backdrop-blur">
+              <p class="font-heading text-xl font-semibold leading-none">{site.brand.companyName.value}</p>
+              <p class="mt-1 text-[11px] font-medium uppercase tracking-[0.16em] opacity-55">{site.brand.segment.value}</p>
+            </div>
           </div>
         </div>
       )}

@@ -420,3 +420,126 @@ export function countLayoutVariations(): number {
     WHATSAPP_VARIANTS.length
   );
 }
+
+// ---------------------------------------------------------------------------
+// Direção de arte por segmento (o Codex usa como briefing, não como template).
+// ---------------------------------------------------------------------------
+
+export interface SegmentDesignBrief {
+  segment: string;
+  family: string;
+  artDirection: string;
+  typography: { heading: string; body: string; notes: string };
+  paletteMood: string[];
+  layoutMoves: string[];
+  photoDirection: string;
+  conversionFocus: string[];
+  avoid: string[];
+}
+
+const DESIGN_BRIEFS: Array<{ key: string; brief: SegmentDesignBrief }> = [
+  {
+    key: "barbearia",
+    brief: {
+      segment: "Barbearia",
+      family: "barbearia",
+      artDirection: "Masculino, premium e editorial: madeira, couro, metal escuro e um acento quente. Parece uma marca de bairro sofisticada, não um template.",
+      typography: { heading: "Condensada forte (Oswald, Bebas Neue, Archivo Black)", body: "Inter ou Barlow", notes: "Títulos grandes em caixa alta; corpo curto e legível. Evite fonte manuscrita." },
+      paletteMood: ["preto/carvão", "marrom couro", "dourado/âmbar discreto", "off-white"],
+      layoutMoves: ["hero assimétrico com retrato do barbeiro", "serviços em lista numerada com preço", "galeria em faixa", "prova social em destaque"],
+      photoDirection: "Retratos reais do profissional, detalhes de navalha, barba e ambiente. Luz lateral quente.",
+      conversionFocus: ["agendamento pelo WhatsApp", "localização", "horários", "serviço + preço"],
+      avoid: ["gradiente roxo genérico", "ícones de tesoura repetidos", "fundo branco sem textura"],
+    },
+  },
+  {
+    key: "clinica",
+    brief: {
+      segment: "Clínica e odontologia",
+      family: "clinica_odontologia",
+      artDirection: "Clean, confiável e acolhedor. Muito espaço em branco, verde/azul suaves e detalhes humanos. Sofisticação sem frieza hospitalar.",
+      typography: { heading: "Sora, Fraunces ou Playfair Display", body: "Inter ou Source Sans 3", notes: "Hierarquia clara; nada de condensadas agressivas." },
+      paletteMood: ["branco quente", "verde profundo", "azul suave", "areia"],
+      layoutMoves: ["hero com equipe ou ambiente", "especialidades em cards claros", "bloco de credibilidade", "agendamento sempre visível"],
+      photoDirection: "Ambiente real, equipe com jaleco, atendimento acolhedor. Sem banco de imagens histriônico.",
+      conversionFocus: ["agendar avaliação", "especialidades verificadas", "endereço", "convênios quando confirmados"],
+      avoid: ["dentes 3D genéricos", "azul-clínica saturado", "promessas de resultado sem respaldo"],
+    },
+  },
+  {
+    key: "restaurante",
+    brief: {
+      segment: "Restaurante e hamburgueria",
+      family: "restaurante",
+      artDirection: "Gastronômico e sensorial: fotografia grande, tipografia com personalidade, cor de apetite (vinho, brasa, amarelo) e ritmo editorial.",
+      typography: { heading: "Fraunces, Playfair Display ou DM Serif", body: "Work Sans ou Inter", notes: "Serifada expressiva no título; corpo discreto." },
+      paletteMood: ["vinho/bordô", "brasa/laranja", "mostarda", "creme"],
+      layoutMoves: ["hero poster com prato em destaque", "cardápio em seções", "galeria apetitosa", "horários e reserva em faixa"],
+      photoDirection: "Pratos reais autorizados, close em textura, ambiente iluminado quente.",
+      conversionFocus: ["pedido/reserva", "cardápio", "horários", "localização"],
+      avoid: ["fotos de comida de banco de imagens", "cardápio ilegível", "excesso de fontes"],
+    },
+  },
+  {
+    key: "oficina",
+    brief: {
+      segment: "Oficina automotiva",
+      family: "oficina_automotiva",
+      artDirection: "Robusto, técnico e direto: grafite, amarelo sinalização, fotos reais de oficina e números de confiança.",
+      typography: { heading: "Barlow Condensed ou Archivo", body: "Barlow ou Inter", notes: "Condensada transmite força; use caixa alta com moderação." },
+      paletteMood: ["grafite", "amarelo sinalização", "aço", "branco"],
+      layoutMoves: ["hero com foto da oficina e faixa de contato", "serviços técnicos em blocos", "garantia e orçamento em destaque", "localização com mapa"],
+      photoDirection: "Oficina real, ferramentas, carros em serviço, equipe trabalhando.",
+      conversionFocus: ["orçamento rápido", "serviços", "garantia", "endereço/horário"],
+      avoid: ["carro esportivo de banco de imagens", "visual de concessionária", "promessas sem garantia"],
+    },
+  },
+  {
+    key: "salao",
+    brief: {
+      segment: "Salão de beleza e estética",
+      family: "beleza_estetica",
+      artDirection: "Elegante, leve e autoral: off-white, nude, rosa queimado ou verde suave. Muito respiro, tipografia com caráter e portfólio protagonista.",
+      typography: { heading: "Playfair Display, Cormorant ou Fraunces", body: "Nunito Sans, Karla ou Inter", notes: "Contraste entre display delicada e corpo legível." },
+      paletteMood: ["off-white", "nude", "rosa queimado", "verde sálvia", "dourado fosco"],
+      layoutMoves: ["hero centrado com respiro", "serviços em cards suaves", "portfólio antes/depois", "depoimento em destaque"],
+      photoDirection: "Resultados reais autorizados, ambiente, detalhes de cabelo/unha, luz natural.",
+      conversionFocus: ["agendamento", "portfólio", "serviços", "localização"],
+      avoid: ["rosa choque", "brilhos excessivos", "fotos de banco de imagens"],
+    },
+  },
+];
+
+const DEFAULT_DESIGN_BRIEF: SegmentDesignBrief = {
+  segment: "Genérico",
+  family: DEFAULT_LAYOUT_FAMILY,
+  artDirection: "Profissional, contemporâneo e específico da marca: escolha tipografia com caráter, paleta coerente e um layout com hierarquia clara.",
+  typography: { heading: "Archivo ou Sora", body: "Inter", notes: "Uma display + uma família de corpo; no máximo duas." },
+  paletteMood: ["cor primária da marca", "neutro quente", "acento discreto"],
+  layoutMoves: ["hero com proposta clara", "serviços com benefício", "prova social real", "CTA de contato visível"],
+  photoDirection: "Fotos reais autorizadas da empresa; se não houver, use composição tipográfica honesta.",
+  conversionFocus: ["clareza da oferta", "contato", "localização", "horários"],
+  avoid: ["template genérico", "excesso de gradientes", "informações inventadas"],
+};
+
+function normalizeSegment(segment: string): string {
+  return segment
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+}
+
+/** Briefing de direção de arte para o segmento (sempre revisável pelo Codex). */
+export function segmentDesignBrief(segment: string | null | undefined): SegmentDesignBrief {
+  if (!segment) return DEFAULT_DESIGN_BRIEF;
+  const normalized = normalizeSegment(segment);
+  for (const entry of DESIGN_BRIEFS) {
+    if (normalized.includes(entry.key)) return entry.brief;
+  }
+  // Aliases comuns.
+  if (/(dentista|odonto)/.test(normalized)) return DESIGN_BRIEFS.find((entry) => entry.key === "clinica")!.brief;
+  if (/(hamburg|lanchon|pizza|cafe)/.test(normalized)) return DESIGN_BRIEFS.find((entry) => entry.key === "restaurante")!.brief;
+  if (/(cabelo|unha|maquiagem|estetica)/.test(normalized)) return DESIGN_BRIEFS.find((entry) => entry.key === "salao")!.brief;
+  if (/(mecanic|auto)/.test(normalized)) return DESIGN_BRIEFS.find((entry) => entry.key === "oficina")!.brief;
+  return DEFAULT_DESIGN_BRIEF;
+}

@@ -4,6 +4,7 @@ import {
   getLayoutFamily,
   listLayoutFamilies,
   SECTION_NAMES,
+  segmentDesignBrief,
   suggestLayoutFamily,
 } from "../../src/domain/layout-families.js";
 
@@ -30,5 +31,21 @@ describe("biblioteca visual de layouts", () => {
 
   it("rejeita família desconhecida", () => {
     expect(() => getLayoutFamily("nao_existe")).toThrow(/desconhecida/);
+  });
+
+  it("fornece briefing de direção de arte específico por segmento", () => {
+    const barbearia = segmentDesignBrief("barbearia");
+    expect(barbearia.family).toBe("barbearia");
+    expect(barbearia.typography.heading).toMatch(/Condensada/i);
+    expect(barbearia.conversionFocus.join(" ")).toMatch(/agendamento/i);
+
+    const clinica = segmentDesignBrief("clínica odontológica");
+    expect(clinica.family).toBe("clinica_odontologia");
+    expect(clinica.avoid.join(" ")).toMatch(/dentes 3D/i);
+
+    expect(segmentDesignBrief("hamburgueria").family).toBe("restaurante");
+    expect(segmentDesignBrief("oficina mecânica").family).toBe("oficina_automotiva");
+    expect(segmentDesignBrief("salão de beleza").family).toBe("beleza_estetica");
+    expect(segmentDesignBrief("segmento sem guia").segment).toBe("Genérico");
   });
 });

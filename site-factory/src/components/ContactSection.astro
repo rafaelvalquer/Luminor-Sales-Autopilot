@@ -10,6 +10,11 @@ const { site } = Astro.props;
 const variant = site.layout.variants.contact ?? "form";
 const email = site.content.contact.email;
 const form = site.content.contact.formEnabled;
+const inputClass =
+  "mt-1.5 w-full rounded-xl border border-black/15 bg-white px-3.5 py-2.5 text-sm outline-none transition focus:border-[var(--brand-primary)] focus:ring-4 focus:ring-[var(--brand-primary)]/10";
+const labelClass = "text-sm font-medium";
+const buttonClass =
+  "rounded-full bg-[var(--brand-primary)] px-6 py-3 text-sm font-semibold text-white transition hover:-translate-y-0.5 hover:shadow-lg";
 ---
 
 <section id="contato" class="section bg-black/[0.03]">
@@ -27,7 +32,7 @@ const form = site.content.contact.formEnabled;
             href={whatsappHref(site)}
             target="_blank"
             rel="noopener"
-            class="mt-8 inline-flex items-center gap-3 rounded-full bg-[#0f7a3d] px-8 py-4 text-lg font-semibold text-white"
+            class="mt-9 inline-flex items-center gap-3 rounded-full bg-[#0f7a3d] px-8 py-4 text-lg font-semibold text-white transition hover:-translate-y-0.5 hover:shadow-xl"
           >
             Abrir WhatsApp
           </a>
@@ -36,52 +41,57 @@ const form = site.content.contact.formEnabled;
             <form name="contato" method="POST" data-netlify="true" netlify-honeypot="bot-field" action="/obrigado" class="mx-auto mt-10 grid max-w-md gap-3 text-left">
               <input type="hidden" name="form-name" value="contato" />
               <p class="hidden"><label>Não preencha: <input name="bot-field" /></label></p>
-              <input name="nome" required maxlength="120" placeholder="Seu nome" class="rounded-xl border border-black/15 bg-white px-3 py-2 text-sm" />
-              <input name="telefone" required maxlength="30" placeholder="WhatsApp" class="rounded-xl border border-black/15 bg-white px-3 py-2 text-sm" />
-              <textarea name="mensagem" rows="3" required maxlength="1000" placeholder="Como podemos ajudar?" class="rounded-xl border border-black/15 bg-white px-3 py-2 text-sm"></textarea>
-              <button type="submit" class="rounded-full bg-[var(--brand-primary)] px-5 py-2.5 text-sm font-semibold text-white">Enviar</button>
+              <input name="nome" required maxlength="120" placeholder="Seu nome" class={inputClass} />
+              <input name="telefone" required maxlength="30" placeholder="WhatsApp" class={inputClass} />
+              <textarea name="mensagem" rows="3" required maxlength="1000" placeholder="Como podemos ajudar?" class={inputClass}></textarea>
+              <button type="submit" class={buttonClass}>Enviar</button>
             </form>
           )}
         </div>
       ) : variant === "split" ? (
-        <div class="grid gap-8 md:grid-cols-2">
-          <div class="rounded-3xl bg-[var(--brand-primary)] p-8 text-white">
+        <div class="grid gap-6 md:grid-cols-2">
+          <div class="relative overflow-hidden rounded-[2rem] bg-[var(--brand-primary)] p-8 text-white md:p-10">
+            <span class="pointer-events-none absolute -bottom-10 -right-4 font-heading text-[9rem] font-bold leading-none text-white/[0.07]">
+              {site.brand.companyName.value.slice(0, 1)}
+            </span>
             <p class="eyebrow opacity-70">Contato</p>
-            <h2 class="mt-3 text-3xl font-bold">Vamos conversar</h2>
-            <p class="mt-3 text-sm opacity-80">Responda pelo WhatsApp ou mande uma mensagem pelo formulário.</p>
-            <a href={whatsappHref(site)} target="_blank" rel="noopener" class="mt-6 inline-flex rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-[var(--brand-primary)]">
+            <h2 class="display mt-4 text-4xl">Vamos conversar</h2>
+            <p class="mt-4 text-sm leading-relaxed opacity-80">
+              Responda pelo WhatsApp ou mande uma mensagem pelo formulário.
+            </p>
+            <a href={whatsappHref(site)} target="_blank" rel="noopener" class="mt-7 inline-flex rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-[var(--brand-primary)]">
               WhatsApp
             </a>
             {email && <p class="mt-4 text-sm opacity-80">{email}</p>}
           </div>
           {form && (
-            <form name="contato" method="POST" data-netlify="true" netlify-honeypot="bot-field" action="/obrigado" class="rounded-3xl border border-black/10 bg-[var(--brand-bg)] p-6">
+            <form name="contato" method="POST" data-netlify="true" netlify-honeypot="bot-field" action="/obrigado" class="rounded-[2rem] border border-black/10 bg-[var(--brand-bg)] p-7 md:p-9">
               <input type="hidden" name="form-name" value="contato" />
               <p class="hidden"><label>Não preencha: <input name="bot-field" /></label></p>
               <div class="grid gap-4">
-                <label class="text-sm font-medium">Nome
-                  <input name="nome" required maxlength="120" class="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-sm" />
+                <label class={labelClass}>Nome
+                  <input name="nome" required maxlength="120" class={inputClass} />
                 </label>
-                <label class="text-sm font-medium">WhatsApp
-                  <input name="telefone" required maxlength="30" class="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-sm" />
+                <label class={labelClass}>WhatsApp
+                  <input name="telefone" required maxlength="30" class={inputClass} />
                 </label>
-                <label class="text-sm font-medium">Mensagem
-                  <textarea name="mensagem" rows="4" required maxlength="1000" class="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-sm"></textarea>
+                <label class={labelClass}>Mensagem
+                  <textarea name="mensagem" rows="4" required maxlength="1000" class={inputClass}></textarea>
                 </label>
-                <button type="submit" class="rounded-full bg-[var(--brand-primary)] px-5 py-2.5 text-sm font-semibold text-white">Enviar mensagem</button>
+                <button type="submit" class={buttonClass}>Enviar mensagem</button>
               </div>
             </form>
           )}
         </div>
       ) : (
-        <div class="grid gap-10 md:grid-cols-2">
+        <div class="grid gap-10 md:grid-cols-2 md:gap-16">
           <div>
             <SectionHeading
               eyebrow="Contato"
               title="Vamos conversar"
               description="Responda pelo WhatsApp para um atendimento mais rápido ou envie uma mensagem pelo formulário."
             />
-            <div class="mt-6 space-y-3 text-sm">
+            <div class="mt-7 space-y-3 text-sm">
               <a href={whatsappHref(site)} target="_blank" rel="noopener" class="inline-flex rounded-full bg-[var(--brand-primary)] px-5 py-2.5 font-semibold text-white">
                 WhatsApp
               </a>
@@ -89,21 +99,21 @@ const form = site.content.contact.formEnabled;
             </div>
           </div>
           {form && (
-            <form name="contato" method="POST" data-netlify="true" netlify-honeypot="bot-field" action="/obrigado" class="rounded-3xl border border-black/10 bg-[var(--brand-bg)] p-6">
+            <form name="contato" method="POST" data-netlify="true" netlify-honeypot="bot-field" action="/obrigado" class="rounded-[2rem] border border-black/10 bg-[var(--brand-bg)] p-7 md:p-9">
               <input type="hidden" name="form-name" value="contato" />
               <p class="hidden"><label>Não preencha: <input name="bot-field" /></label></p>
               <div class="grid gap-4">
-                <label class="text-sm font-medium">Nome
-                  <input name="nome" required maxlength="120" class="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-sm" />
+                <label class={labelClass}>Nome
+                  <input name="nome" required maxlength="120" class={inputClass} />
                 </label>
-                <label class="text-sm font-medium">WhatsApp
-                  <input name="telefone" required maxlength="30" class="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-sm" />
+                <label class={labelClass}>WhatsApp
+                  <input name="telefone" required maxlength="30" class={inputClass} />
                 </label>
-                <label class="text-sm font-medium">Mensagem
-                  <textarea name="mensagem" rows="4" required maxlength="1000" class="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-sm"></textarea>
+                <label class={labelClass}>Mensagem
+                  <textarea name="mensagem" rows="4" required maxlength="1000" class={inputClass}></textarea>
                 </label>
-                <button type="submit" class="rounded-full bg-[var(--brand-primary)] px-5 py-2.5 text-sm font-semibold text-white">Enviar mensagem</button>
-                <p class="text-xs opacity-75">O formulário funciona quando o site está publicado no Netlify. Para resposta imediata, use o WhatsApp.</p>
+                <button type="submit" class={buttonClass}>Enviar mensagem</button>
+                <p class="text-xs opacity-60">O formulário funciona quando o site está publicado no Netlify. Para resposta imediata, use o WhatsApp.</p>
               </div>
             </form>
           )}

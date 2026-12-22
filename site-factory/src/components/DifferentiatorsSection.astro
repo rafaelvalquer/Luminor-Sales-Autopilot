@@ -14,16 +14,32 @@ const dark = variant === "dark";
 
 {
   items.length > 0 && (
-    <section class:list={["section", dark ? "bg-[var(--brand-primary)] text-white" : ""]}>
-      <div class="wrap">
+    <section class:list={["section overflow-hidden relative", dark ? "bg-[var(--brand-primary)] text-white" : ""]}>
+      {dark && (
+        <span class="pointer-events-none absolute -bottom-24 -right-10 select-none font-heading text-[16rem] font-bold leading-none text-white/[0.04]">
+          03
+        </span>
+      )}
+      <div class="wrap relative">
         <SectionHeading eyebrow="Diferenciais" title="Por que escolher a gente" />
-        <ul class:list={["mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3", !dark && "mt-8"]}>
-          {items.map((item) => (
-            <li class:list={["flex items-start gap-3 p-5", dark ? "rounded-2xl bg-white/10" : "rounded-2xl border border-black/10"]}>
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="mt-0.5 shrink-0 text-[var(--brand-primary)]">
-                <path d="M20 6 9 17l-5-5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-              <span class="text-sm leading-relaxed">{item}</span>
+        <ul class:list={["mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3", !dark && "mt-10"]}>
+          {items.map((item, index) => (
+            <li
+              class:list={[
+                "lift group relative overflow-hidden p-6",
+                dark ? "rounded-2xl border border-white/10 bg-white/[0.06]" : "rounded-2xl border border-black/10 bg-[var(--brand-bg)]",
+              ]}
+            >
+              <span class:list={["font-heading text-3xl font-bold leading-none", dark ? "text-white/25" : "text-[var(--brand-primary)]/25"]}>
+                {String(index + 1).padStart(2, "0")}
+              </span>
+              <p class="mt-4 text-base font-medium leading-snug">{item}</p>
+              <span
+                class:list={[
+                  "mt-5 block h-px w-full origin-left scale-x-0 transition duration-500 group-hover:scale-x-100",
+                  dark ? "bg-white/40" : "bg-[var(--brand-primary)]/40",
+                ]}
+              />
             </li>
           ))}
         </ul>

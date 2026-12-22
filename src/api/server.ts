@@ -1,11 +1,13 @@
 import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
 import fastifyStatic from "@fastify/static";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import QRCode from "qrcode";
+import { z } from "zod";
 import type { Logger } from "pino";
 import { LuminorError, serializeError } from "../core/errors.js";
+import { normalizePhoneE164BR } from "../core/phone.js";
 import { LEAD_CLASSIFICATIONS, type LeadClassification } from "../domain/contact-classification.js";
 import type { Env } from "../config/env.js";
 import type { Services } from "../services/app.js";
@@ -14,6 +16,7 @@ import { listAudit, recordAudit } from "../services/audit.js";
 import type { MaintenanceService } from "../services/maintenance.js";
 import { PIX_KEY_TYPES } from "../services/settings.js";
 import type { WhatsAppStatus } from "../integrations/whatsapp/channel.js";
+import { renderAcquisitionPage } from "./acquisition-page.js";
 import { renderConnectPage } from "./connect-page.js";
 
 export interface WhatsAppControl {
@@ -242,6 +245,122 @@ export async function buildApiServer(deps: ApiDeps) {
       connectedAt: status.connectedAt,
       lastError: status.lastError,
     };
+  });
+
+  // ---- Aquisição de interessados com consentimento explícito ----
+
+  const acquisitionHits = new Map<string, number[]>();
+  const DEMO_REQUEST_WINDOW_MS = 3_600_000;
+  const DEMO_REQUEST_MAX_PER_WINDOW = 5;
+  const CONSENT_VERSION = "luminor-demo-form-v1";
+  const CONSENT_TEXT =
+    "Autorizo a Luminor Software a entrar em contato comigo pelo WhatsApp sobre esta demonstração gratuita de site. Entendo que posso pedir para parar a qualquer momento.";
+
+  function acquisitionRateLimited(ip: string): boolean {
+    const now = Date.now();
+    const hits = (acquisitionHits.get(ip) ?? []).filter((at) => now - at < DEMO_REQUEST_WINDOW_MS);
+    if (hits.length >= DEMO_REQUEST_MAX_PER_WINDOW) {
+      acquisitionHits.set(ip, hits);
+      return true;
+    }
+    hits.push(now);
+    acquisitionHits.set(ip, hits);
+    return false;
+  }
+
+  app.get("/pedir-demonstracao", async (_request, reply) => {
+    reply.type("text/html; charset=utf-8").header("cache-control", "no-store");
+    return renderAcquisitionPage();
+  });
+
+  const demoRequestSchema = z.object({
+    companyName: z.string().trim().min(2).max(200),
+    contactName: z.string().trim().max(120).optional(),
+    phone: z.string().trim().min(8).max(40),
+    city: z.string().trim().min(2).max(120),
+    segment: z.string().trim().min(2).max(120),
+    websiteUrl: z.string().trim().max(500).optional(),
+    interest: z.string().trim().max(1_000).optional(),
+    consent: z.literal(true),
+    website_confirm: z.string().max(100).optional(),
+  });
+
+  app.post("/public/demo-request", async (request, reply) => {
+    if (acquisitionRateLimited(request.ip)) {
+      reply.code(429).send({ ok: false, message: "Muitas solicitações em pouco tempo. Tente novamente mais tarde." });
+      return;
+    }
+    const parsed = demoRequestSchema.safeParse(request.body ?? {});
+    if (!parsed.success) {
+      reply.code(400).send({
+        ok: false,
+        message: "Preencha empresa, WhatsApp, cidade, segmento e marque a autorização de contato.",
+        issues: parsed.error.issues.map((issue) => issue.path.join(".")),
+      });
+      return;
+    }
+    const input = parsed.data;
+    // Honeypot: bots recebem resposta neutra, nada é gravado.
+    if (input.website_confirm && input.website_confirm.trim().length > 0) {
+      return { ok: true, protocol: "LUM-RECEBIDO" };
+    }
+    const phone = normalizePhoneE164BR(input.phone);
+    if (!phone) {
+      reply.code(400).send({ ok: false, message: "WhatsApp inválido. Use DDD + número." });
+      return;
+    }
+
+    const protocol = `LUM-${Date.now().toString(36).toUpperCase()}-${randomUUID().slice(0, 4).toUpperCase()}`;
+    const ipHash = createHash("sha256").update(request.ip).digest("hex").slice(0, 16);
+    const existing = deps.services.leads.findByPhone(phone);
+    const blockedFromAuthorization = existing
+      ? existing.classification === "personal" || existing.codexAccessBlocked || existing.doNotContact
+      : false;
+    const classification =
+      !existing || existing.classification === "unclassified" ? ("business" as const) : undefined;
+
+    const lead = deps.services.leads.upsert({
+      companyName: input.companyName,
+      ...(input.contactName ? { contactName: input.contactName } : {}),
+      phone,
+      whatsappId: phone,
+      city: input.city,
+      segment: input.segment,
+      ...(input.websiteUrl ? { websiteUrl: input.websiteUrl } : {}),
+      ...(classification ? { classification } : {}),
+      source: "luminor_acquisition_page",
+      evidence: {
+        acquisition: {
+          protocol,
+          consentVersion: CONSENT_VERSION,
+          consentText: CONSENT_TEXT,
+          consentedAt: deps.services.ctx.clock(),
+          ipHash,
+          interest: input.interest ?? null,
+          userAgent: headerValue(request, "user-agent")?.slice(0, 300) ?? null,
+        },
+      },
+      notes: `Pedido de demonstração gratuita ${protocol}. Interesse: ${input.interest ?? "não informado"}.`,
+      ...(blockedFromAuthorization
+        ? {}
+        : { contactAuthorized: true, consentSource: `${CONSENT_VERSION}:${protocol}` }),
+    });
+
+    recordAudit(deps.services.ctx, {
+      actor: "acquisition-page",
+      action: "acquisition.demo_requested",
+      entityType: "lead",
+      entityId: lead.id,
+      detail: {
+        protocol,
+        consentVersion: CONSENT_VERSION,
+        consentRecorded: !blockedFromAuthorization,
+        existing: Boolean(existing),
+      },
+    });
+
+    // Resposta neutra: não expõe do_not_contact, bloqueio ou classificação interna.
+    return { ok: true, protocol, leadId: lead.id, message: "Recebemos seu pedido. A Luminor vai te chamar no WhatsApp." };
   });
 
   // ---- Configuração (PIX editável pelo painel) ----

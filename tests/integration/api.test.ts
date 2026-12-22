@@ -40,6 +40,67 @@ describe("API local (Fastify inject)", () => {
     expect(body.pixConfigured).toBe(true);
   });
 
+  it("página de aquisição registra consentimento explícito e cria lead elegível", async () => {
+    const page = await app.inject({ method: "GET", url: "/pedir-demonstracao" });
+    expect(page.statusCode).toBe(200);
+    expect(page.body).toContain("Peça sua demonstração");
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/public/demo-request",
+      payload: {
+        companyName: "Padaria Pão Quente",
+        contactName: "Maria",
+        phone: "(19) 98888-7777",
+        city: "Campinas - SP",
+        segment: "padaria",
+        interest: "não tenho site",
+        consent: true,
+      },
+    });
+    expect(response.statusCode).toBe(200);
+    const body = response.json() as { protocol: string; leadId: string };
+    expect(body.protocol).toMatch(/^LUM-/);
+    const lead = ctx.services.leads.get(body.leadId);
+    expect(lead.contactAuthorized).toBe(true);
+    expect(lead.consentSource).toContain("luminor-demo-form-v1");
+    expect(lead.classification).toBe("business");
+    const evidence = JSON.parse(lead.evidenceJson) as { acquisition: { consentVersion: string; consentText: string } };
+    expect(evidence.acquisition.consentVersion).toBe("luminor-demo-form-v1");
+    expect(evidence.acquisition.consentText).toMatch(/Autorizo a Luminor/);
+  });
+
+  it("recusa pedido sem consentimento, com telefone inválido ou honeypot", async () => {
+    const withoutConsent = await app.inject({
+      method: "POST",
+      url: "/public/demo-request",
+      payload: { companyName: "Sem Consentimento", phone: "11999999999", city: "Campinas", segment: "padaria" },
+    });
+    expect(withoutConsent.statusCode).toBe(400);
+
+    const invalidPhone = await app.inject({
+      method: "POST",
+      url: "/public/demo-request",
+      payload: { companyName: "Telefone Ruim", phone: "123", city: "Campinas", segment: "padaria", consent: true },
+    });
+    expect(invalidPhone.statusCode).toBe(400);
+
+    const honeypot = await app.inject({
+      method: "POST",
+      url: "/public/demo-request",
+      payload: {
+        companyName: "Bot",
+        phone: "11999999999",
+        city: "Campinas",
+        segment: "padaria",
+        consent: true,
+        website_confirm: "preenchido",
+      },
+    });
+    expect(honeypot.statusCode).toBe(200);
+    expect(ctx.services.leads.findByPhone("11999999999")).toBeNull();
+  });
+
   it("exige token nos endpoints internos", async () => {
     const denied = await app.inject({ method: "POST", url: "/internal/automation/pause", payload: {} });
     expect(denied.statusCode).toBe(401);

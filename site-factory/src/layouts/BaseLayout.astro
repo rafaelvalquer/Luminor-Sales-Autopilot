@@ -22,6 +22,19 @@ const style = Object.entries(cssVars)
   .map(([key, value]) => `${key}: ${value}`)
   .join("; ");
 
+/** Carrega as famílias reais da marca (fallback silencioso para as fontes do sistema). */
+function googleFontsHref(families: string[]): string | null {
+  const generic = /^(system-ui|sans-serif|serif|monospace|cursive|fantasy|ui-.*|inherit|initial)$/i;
+  const unique = [...new Set(families.map((family) => family.trim()).filter((family) => family && !generic.test(family)))].slice(0, 2);
+  if (unique.length === 0) return null;
+  const params = unique
+    .map((family) => `family=${encodeURIComponent(family).replace(/%20/g, "+")}:wght@400;600;700`)
+    .join("&");
+  return `https://fonts.googleapis.com/css2?${params}&display=optional`;
+}
+
+const fontsHref = googleFontsHref([brand.typography.heading, brand.typography.body]);
+
 const faviconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="${brand.colors.primary}"/><circle cx="16" cy="16" r="6" fill="${brand.colors.secondary}"/></svg>`;
 const generatedFavicon = `data:image/svg+xml,${encodeURIComponent(faviconSvg)}`;
 const favicon = site.media.logo ?? generatedFavicon;
@@ -44,7 +57,25 @@ const favicon = site.media.logo ?? generatedFavicon;
     <meta property="og:locale" content="pt_BR" />
     {site.canonicalUrl && <meta property="og:url" content={site.canonicalUrl} />}
     <meta name="theme-color" content={brand.colors.primary} />
+    <meta name="color-scheme" content="light" />
     <meta name="generator" content="Luminor Site Factory" />
+    {fontsHref && <link rel="preconnect" href="https://fonts.googleapis.com" />}
+    {fontsHref && <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />}
+    {fontsHref && (
+      <script is:inline define:vars={{ fontsHref }}>
+        window.addEventListener("load", function () {
+          var link = document.createElement("link");
+          link.rel = "stylesheet";
+          link.href = fontsHref;
+          document.head.appendChild(link);
+        });
+      </script>
+    )}
+    {fontsHref && (
+      <noscript>
+        <link rel="stylesheet" href={fontsHref} />
+      </noscript>
+    )}
     <link rel="icon" href={favicon} />
   </head>
   <body style={style}>

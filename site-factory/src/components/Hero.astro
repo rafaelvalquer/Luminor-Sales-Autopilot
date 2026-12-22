@@ -13,16 +13,25 @@ const cta = whatsappHref(site, `Olá! Vi o site da ${site.brand.companyName.valu
 const isOverlay = variant === "overlay" || variant === "poster";
 const isCentered = variant === "centered" || variant === "minimal";
 const isSplit = variant === "split" || variant === "reversed";
+const radius =
+  site.layout.cardStyle === "square" ? "rounded-none" : site.layout.cardStyle === "soft" ? "rounded-[2.5rem]" : "rounded-[2rem]";
+const location = site.content.location?.city ?? site.brand.address?.value ?? "";
+const firstStat = site.content.stats[0];
 const ctaClass = isOverlay ? "bg-white text-[var(--brand-primary)] hover:bg-white/90" : "bg-[var(--brand-primary)] text-white hover:opacity-90";
-const secondaryClass = isOverlay ? "border-white/40 text-white" : "border-current/20";
+const secondaryClass = isOverlay ? "border-white/40 text-white hover:bg-white/10" : "border-current/25 hover:bg-black/5";
+const ctaBase =
+  "inline-flex items-center justify-center gap-2 rounded-full px-6 py-3.5 font-semibold transition duration-300 hover:-translate-y-0.5 hover:shadow-xl";
 const titleClass =
   variant === "poster"
-    ? "text-5xl md:text-7xl"
+    ? "text-6xl md:text-8xl"
     : variant === "minimal"
-      ? "text-3xl md:text-5xl"
+      ? "text-4xl md:text-5xl"
       : variant === "editorial"
-        ? "text-5xl md:text-7xl"
-        : "text-4xl md:text-6xl";
+        ? "text-6xl md:text-8xl"
+        : variant === "centered"
+          ? "text-5xl md:text-7xl"
+          : "text-5xl md:text-7xl";
+const metaItems = [site.brand.segment.value, location, "Atendimento por WhatsApp"].filter(Boolean);
 ---
 
 <section
@@ -32,22 +41,32 @@ const titleClass =
     isOverlay ? "bg-[var(--brand-primary)] text-white" : "bg-[var(--brand-bg)]",
   ]}
 >
-  {isOverlay && image && <img src={image.src} alt="" class="absolute inset-0 h-full w-full object-cover opacity-30" />}
-  {isOverlay && <div class="absolute inset-0 bg-[var(--brand-primary)]/70" />}
+  {isOverlay && image && <img src={image.src} alt="" class="absolute inset-0 h-full w-full object-cover opacity-45" />}
+  {isOverlay && <div class="absolute inset-0 bg-gradient-to-br from-[var(--brand-primary)]/95 via-[var(--brand-primary)]/80 to-black/65" />}
+  {
+    isOverlay && (
+      <span class="pointer-events-none absolute -right-10 top-1/2 -translate-y-1/2 select-none font-heading text-[20rem] font-bold leading-none text-white/[0.06]">
+        {monogram(site.brand.companyName.value)}
+      </span>
+    )
+  }
 
   {
     variant === "editorial" ? (
-      <div class="wrap relative py-20 md:py-24">
+      <div class="wrap relative py-20 md:py-28">
         <p class="eyebrow opacity-70">{hero.eyebrow ?? site.brand.segment.value}</p>
-        <h1 class:list={["mt-6 max-w-4xl font-bold", titleClass]}>{hero.title}</h1>
-        <div class="mt-10 grid gap-8 md:grid-cols-[1.2fr_1fr] md:items-end">
+        <h1 class:list={["mt-7 max-w-5xl font-bold display reveal", titleClass]}>{hero.title}</h1>
+        <div class="mt-12 grid gap-10 md:grid-cols-[1.1fr_1fr] md:items-end">
           <div>
-            {hero.subtitle && <p class="max-w-xl text-lg leading-relaxed opacity-80">{hero.subtitle}</p>}
-            <a href={cta} target="_blank" rel="noopener" class:list={["mt-6 inline-flex rounded-full px-6 py-3 font-semibold", ctaClass]}>
-              {hero.ctaLabel}
-            </a>
+            {hero.subtitle && <p class="lede max-w-xl opacity-80">{hero.subtitle}</p>}
+            <div class="mt-8 flex flex-wrap gap-3">
+              <a href={cta} target="_blank" rel="noopener" class:list={[ctaBase, ctaClass]}>
+                {hero.ctaLabel}
+              </a>
+              <a href="#servicos" class:list={[ctaBase, "border", secondaryClass]}>Ver serviços</a>
+            </div>
           </div>
-          <div class="relative aspect-[4/3] overflow-hidden">
+          <div class:list={["relative aspect-[4/3] overflow-hidden media-zoom card-shadow", radius]}>
             {image ? (
               <img src={image.src} alt={image.alt} class="h-full w-full object-cover" />
             ) : (
@@ -59,18 +78,23 @@ const titleClass =
         </div>
       </div>
     ) : (
-      <div class:list={["wrap relative", variant === "compact" ? "py-14" : "py-20 md:py-28"]}>
-        <div class:list={[isCentered ? "mx-auto max-w-3xl text-center" : "max-w-3xl", isSplit ? "grid items-center gap-12 md:grid-cols-2" : ""]}>
-          <div class:list={[variant === "reversed" ? "md:order-2" : ""]}>
-            {hero.eyebrow && <p class="eyebrow mb-4 opacity-70">{hero.eyebrow}</p>}
-            <h1 class:list={["font-bold", titleClass]}>{hero.title}</h1>
-            {hero.subtitle && <p class="mt-5 max-w-xl text-lg leading-relaxed opacity-80">{hero.subtitle}</p>}
-            <div class:list={["mt-8 flex flex-wrap gap-3", isCentered && "justify-center"]}>
-              <a href={cta} target="_blank" rel="noopener" class:list={["rounded-full px-6 py-3 font-semibold transition", ctaClass]}>
+      <div class:list={["wrap relative", variant === "compact" ? "py-14 md:py-20" : "py-16 md:py-24 lg:py-28"]}>
+        <div
+          class:list={[
+            isCentered ? "mx-auto max-w-4xl text-center" : "max-w-4xl",
+            isSplit ? "grid items-center gap-12 lg:grid-cols-[1.08fr_0.92fr] lg:gap-16" : "",
+          ]}
+        >
+          <div class:list={[variant === "reversed" ? "lg:order-2" : ""]}>
+            <p class="eyebrow mb-5 opacity-70">{hero.eyebrow ?? site.brand.segment.value}</p>
+            <h1 class:list={["font-bold display reveal", titleClass]}>{hero.title}</h1>
+            {hero.subtitle && <p class="lede mt-6 max-w-xl opacity-80">{hero.subtitle}</p>}
+            <div class:list={["mt-9 flex flex-wrap gap-3", isCentered && "justify-center"]}>
+              <a href={cta} target="_blank" rel="noopener" class:list={[ctaBase, ctaClass]}>
                 {hero.ctaLabel}
               </a>
               {site.content.services.length > 0 && (
-                <a href="#servicos" class:list={["rounded-full border px-6 py-3 font-semibold", secondaryClass]}>
+                <a href="#servicos" class:list={[ctaBase, "border", secondaryClass]}>
                   Ver serviços
                 </a>
               )}
@@ -79,7 +103,13 @@ const titleClass =
           </div>
 
           {isSplit && (
-            <div class:list={["relative aspect-[4/3] overflow-hidden rounded-[2rem] card-shadow", variant === "reversed" ? "md:order-1" : ""]}>
+            <div
+              class:list={[
+                "relative aspect-[4/3] overflow-hidden card-shadow media-zoom",
+                radius,
+                variant === "reversed" ? "lg:order-1" : "",
+              ]}
+            >
               {image ? (
                 <img src={image.src} alt={image.alt} class="h-full w-full object-cover" />
               ) : (
@@ -87,17 +117,27 @@ const titleClass =
                   <span class="font-heading text-7xl font-bold">{monogram(site.brand.companyName.value)}</span>
                 </div>
               )}
+              <span class="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1 text-xs font-semibold text-[var(--brand-primary)] backdrop-blur">
+                {site.brand.segment.value}
+              </span>
+              {firstStat && (
+                <div class="absolute bottom-4 left-4 rounded-2xl bg-white/95 px-4 py-3 text-[var(--brand-text)] shadow-lg backdrop-blur">
+                  <p class="font-heading text-2xl font-bold leading-none">{firstStat.value}</p>
+                  <p class="mt-1 text-[11px] font-medium uppercase tracking-wider opacity-60">{firstStat.label}</p>
+                </div>
+              )}
             </div>
           )}
         </div>
 
-        {variant === "poster" && (
-          <div class="relative mt-16 flex flex-wrap items-center justify-between gap-4 border-t border-white/20 pt-6 text-sm">
-            <span class="opacity-80">{site.brand.segment.value}</span>
-            <span class="opacity-80">{site.content.location?.city ?? site.brand.address?.value ?? ""}</span>
-            <a href="#contato" class="font-semibold underline underline-offset-4">Falar com a gente</a>
-          </div>
-        )}
+        <div
+          class:list={[
+            "mt-14 flex flex-wrap gap-x-6 gap-y-2 border-t pt-5 text-xs font-medium uppercase tracking-[0.14em]",
+            isOverlay ? "border-white/20 text-white/70" : "border-black/10 opacity-60",
+          ]}
+        >
+          {metaItems.map((item) => <span>{item}</span>)}
+        </div>
       </div>
     )
   }

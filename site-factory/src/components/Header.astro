@@ -19,11 +19,15 @@ const links = [
 ].filter((link): link is { href: string; label: string } => link !== null);
 
 const overlay = variant === "overlay";
-const wrapperClass = overlay ? "absolute inset-x-0 top-0 z-40 text-white" : "sticky top-0 z-40 border-b border-black/5 bg-[var(--brand-bg)]";
-const ctaClass = overlay ? "bg-white text-[var(--brand-primary)]" : "bg-[var(--brand-primary)] text-white";
+const wrapperClass = overlay
+  ? "absolute inset-x-0 top-0 z-40 text-white"
+  : "sticky top-0 z-40 border-b border-black/5 bg-[var(--brand-bg)]/90 shadow-[0_1px_0_rgba(0,0,0,0.03)] backdrop-blur-xl";
+const ctaClass = overlay
+  ? "bg-white text-[var(--brand-primary)] hover:bg-white/90"
+  : "bg-[var(--brand-primary)] text-white hover:opacity-90";
 ---
 
-<header class:list={[wrapperClass, "backdrop-blur"]}>
+<header class:list={[wrapperClass]}>
   {
     variant === "centered" ? (
       <div class="wrap flex flex-col items-center gap-3 py-4">
@@ -65,7 +69,7 @@ const ctaClass = overlay ? "bg-white text-[var(--brand-primary)]" : "bg-[var(--b
           {links.map((link) => <a href={link.href} class="text-sm font-medium opacity-80 transition hover:opacity-100">{link.label}</a>)}
         </nav>
         <div class="flex items-center gap-2">
-          <a href={whatsappHref(site)} target="_blank" rel="noopener" class:list={["hidden rounded-full px-4 py-2 text-sm font-semibold sm:inline-flex", ctaClass]}>
+          <a href={whatsappHref(site)} target="_blank" rel="noopener" class:list={["hidden rounded-full px-4 py-2 text-sm font-semibold transition hover:-translate-y-0.5 sm:inline-flex", ctaClass]}>
             WhatsApp
           </a>
           <details class="relative md:hidden">

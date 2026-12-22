@@ -6,6 +6,18 @@ import { ValidationError } from "../../core/errors.js";
  * HTML é tratado como dado não confiável: apenas regex, nunca execução.
  */
 
+export interface WebsiteStyleSignals {
+  /** Cores encontradas no HTML/CSS, ordenadas por frequência. */
+  colors: Array<{ value: string; count: number }>;
+  /** Famílias tipográficas declaradas (CSS ou Google Fonts). */
+  fonts: string[];
+  /** Ícone/og:image resolvido como URL absoluta. */
+  logoUrl: string | null;
+  socialLinks: { instagram?: string; facebook?: string; whatsapp?: string };
+  hasWhatsAppLink: boolean;
+  hasContactForm: boolean;
+}
+
 export interface WebsiteAnalysis {
   url: string;
   finalUrl: string;
@@ -17,6 +29,7 @@ export interface WebsiteAnalysis {
   hasViewportMeta: boolean;
   outdatedSignals: string[];
   modernSignals: string[];
+  styleSignals: WebsiteStyleSignals;
   error: string | null;
   elapsedMs: number;
   fetchedAt: number;
@@ -86,6 +99,91 @@ function detectPlatform(html: string, generator: string | null): string | null {
   return null;
 }
 
+const EMPTY_STYLE_SIGNALS: WebsiteStyleSignals = {
+  colors: [],
+  fonts: [],
+  logoUrl: null,
+  socialLinks: {},
+  hasWhatsAppLink: false,
+  hasContactForm: false,
+};
+
+/**
+ * Extrai pistas de identidade visual do HTML público da própria empresa:
+ * cores, tipografia, logo/ícone e canais sociais. Apenas regex sobre dados não confiáveis.
+ */
+export function extractStyleSignals(html: string, finalUrl: string): WebsiteStyleSignals {
+  const colorCounts = new Map<string, number>();
+  for (const match of html.matchAll(/#([0-9a-f]{6}|[0-9a-f]{3})\b/gi)) {
+    let value = `#${match[1]!.toLowerCase()}`;
+    if (value.length === 4) {
+      const [r, g, b] = [value[1]!, value[2]!, value[3]!];
+      value = `#${r}${r}${g}${g}${b}${b}`;
+    }
+    colorCounts.set(value, (colorCounts.get(value) ?? 0) + 1);
+  }
+  const colors = [...colorCounts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 12)
+    .map(([value, count]) => ({ value, count }));
+
+  const fonts = new Set<string>();
+  for (const match of html.matchAll(/font-family\s*:\s*([^;}{]+)/gi)) {
+    const first = match[1]!.split(",")[0]!.replace(/["']/g, "").trim();
+    if (first && first.length < 60 && !/^(inherit|initial|unset|sans-serif|serif|monospace)$/i.test(first)) {
+      fonts.add(first);
+    }
+  }
+  for (const match of html.matchAll(/fonts\.googleapis\.com\/css2?\?([^"']+)/gi)) {
+    for (const family of decodeURIComponent(match[1]!).matchAll(/family=([^&]+)/g)) {
+      const name = family[1]!.split(":")[0]!.replace(/\+/g, " ").trim();
+      if (name) fonts.add(name);
+    }
+  }
+
+  function absolute(href: string): string | null {
+    try {
+      return new URL(href, finalUrl).toString();
+    } catch {
+      return null;
+    }
+  }
+
+  const iconHref =
+    /<link[^>]+rel=["'][^"']*icon[^"']*["'][^>]+href=["']([^"']+)["']/i.exec(html)?.[1] ??
+    /<link[^>]+href=["']([^"']+)["'][^>]+rel=["'][^"']*icon/i.exec(html)?.[1];
+  const ogImage =
+    /<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i.exec(html)?.[1] ??
+    /<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i.exec(html)?.[1];
+  const logoUrl = iconHref ? absolute(iconHref) : ogImage ? absolute(ogImage) : null;
+
+  const socialLinks: WebsiteStyleSignals["socialLinks"] = {};
+  for (const match of html.matchAll(/href=["']([^"']+)["']/gi)) {
+    const href = match[1]!;
+    if (!socialLinks.instagram && /instagram\.com\//i.test(href)) {
+      const resolved = absolute(href);
+      if (resolved) socialLinks.instagram = resolved;
+    }
+    if (!socialLinks.facebook && /facebook\.com\//i.test(href)) {
+      const resolved = absolute(href);
+      if (resolved) socialLinks.facebook = resolved;
+    }
+    if (!socialLinks.whatsapp && /(wa\.me|api\.whatsapp\.com)/i.test(href)) {
+      const resolved = absolute(href);
+      if (resolved) socialLinks.whatsapp = resolved;
+    }
+  }
+
+  return {
+    colors,
+    fonts: [...fonts].slice(0, 10),
+    logoUrl,
+    socialLinks,
+    hasWhatsAppLink: Boolean(socialLinks.whatsapp) || /(wa\.me|api\.whatsapp\.com|whatsapp:)/i.test(html),
+    hasContactForm: /<form[\s>]/i.test(html) && /<(input|textarea)[\s>]/i.test(html),
+  };
+}
+
 export interface WebsiteAnalyzerOptions {
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
@@ -116,6 +214,7 @@ export function createWebsiteAnalyzer(options: WebsiteAnalyzerOptions = {}): Web
       hasViewportMeta: false,
       outdatedSignals: [],
       modernSignals: [],
+      styleSignals: { ...EMPTY_STYLE_SIGNALS, socialLinks: {} },
       error: null,
       elapsedMs: now() - started,
       fetchedAt: now(),
@@ -188,6 +287,7 @@ export function createWebsiteAnalyzer(options: WebsiteAnalyzerOptions = {}): Web
       hasViewportMeta,
       outdatedSignals,
       modernSignals,
+      styleSignals: extractStyleSignals(html, url.toString()),
       error: response.ok ? null : `HTTP ${response.status}`,
     });
   }

@@ -1,5 +1,5 @@
 ---
-import { whatsappHref, type SiteData } from "../lib/site";
+import { monogram, whatsappHref, type SiteData } from "../lib/site";
 
 interface Props {
   site: SiteData;
@@ -8,19 +8,23 @@ interface Props {
 const { site } = Astro.props;
 const variant = site.layout.variants.cta ?? "band";
 const href = whatsappHref(site, `Olá! Quero saber mais sobre os serviços da ${site.brand.companyName.value}.`);
+const button = "inline-flex items-center gap-2 rounded-full px-7 py-4 font-semibold transition duration-300 hover:-translate-y-0.5 hover:shadow-xl";
 ---
 
 {
   variant === "band" && (
     <section class="section">
-      <div class="wrap overflow-hidden rounded-[2rem] bg-[var(--brand-primary)] px-6 py-14 text-center text-white md:px-16">
-        <p class="eyebrow opacity-70">Fale com a gente</p>
-        <h2 class="mx-auto mt-3 max-w-2xl text-3xl font-bold md:text-4xl">Pronto para dar o próximo passo?</h2>
-        <p class="mx-auto mt-4 max-w-xl text-base opacity-80">
+      <div class="wrap relative overflow-hidden rounded-[2.5rem] bg-[var(--brand-primary)] px-6 py-16 text-center text-white md:px-16 md:py-20">
+        <span class="pointer-events-none absolute -right-6 -top-10 select-none font-heading text-[12rem] font-bold leading-none text-white/[0.06]">
+          {monogram(site.brand.companyName.value)}
+        </span>
+        <p class="eyebrow justify-center opacity-70">Fale com a gente</p>
+        <h2 class="display mx-auto mt-5 max-w-3xl text-4xl md:text-6xl">Pronto para dar o próximo passo?</h2>
+        <p class="mx-auto mt-5 max-w-xl text-base opacity-80">
           Chame no WhatsApp e receba um atendimento direto, sem formulário complicado.
         </p>
-        <a href={href} target="_blank" rel="noopener" class="mt-8 inline-flex rounded-full bg-white px-6 py-3 font-semibold text-[var(--brand-primary)]">
-          Conversar no WhatsApp
+        <a href={href} target="_blank" rel="noopener" class:list={[button, "mt-9 bg-white text-[var(--brand-primary)]"]}>
+          Conversar no WhatsApp <span aria-hidden="true">→</span>
         </a>
       </div>
     </section>
@@ -31,12 +35,12 @@ const href = whatsappHref(site, `Olá! Quero saber mais sobre os serviços da ${
   variant === "card" && (
     <section class="section">
       <div class="wrap">
-        <div class="mx-auto max-w-3xl rounded-[2rem] border border-[var(--brand-primary)]/20 bg-[var(--brand-primary)]/5 px-8 py-12 text-center">
-          <h2 class="text-3xl font-bold">Vamos tirar sua ideia do papel?</h2>
-          <p class="mx-auto mt-3 max-w-lg text-sm opacity-75">
+        <div class="mx-auto max-w-3xl rounded-[2.5rem] border border-[var(--brand-primary)]/20 bg-[var(--brand-primary)]/[0.04] px-8 py-14 text-center">
+          <h2 class="display text-4xl md:text-5xl">Vamos tirar sua ideia do papel?</h2>
+          <p class="mx-auto mt-4 max-w-lg text-sm leading-relaxed opacity-70">
             Atendimento próximo, sem enrolação. Responda em poucos minutos pelo WhatsApp.
           </p>
-          <a href={href} target="_blank" rel="noopener" class="mt-6 inline-flex rounded-full bg-[var(--brand-primary)] px-6 py-3 font-semibold text-white">
+          <a href={href} target="_blank" rel="noopener" class:list={[button, "mt-8 bg-[var(--brand-primary)] text-white"]}>
             Falar agora
           </a>
         </div>
@@ -48,12 +52,12 @@ const href = whatsappHref(site, `Olá! Quero saber mais sobre os serviços da ${
 {
   variant === "split" && (
     <section class="section">
-      <div class="wrap flex flex-col items-start justify-between gap-6 rounded-3xl border border-black/10 px-6 py-10 md:flex-row md:items-center md:px-10">
+      <div class="wrap flex flex-col items-start justify-between gap-7 rounded-[2rem] border border-black/10 px-7 py-10 md:flex-row md:items-center md:px-12">
         <div>
           <p class="eyebrow text-[var(--brand-primary)]">Atendimento</p>
-          <h2 class="mt-2 text-2xl font-bold md:text-3xl">Prefere conversar direto? Chame no WhatsApp.</h2>
+          <h2 class="display mt-3 max-w-2xl text-3xl md:text-4xl">Prefere conversar direto? Chame no WhatsApp.</h2>
         </div>
-        <a href={href} target="_blank" rel="noopener" class="shrink-0 rounded-full bg-[var(--brand-primary)] px-6 py-3 font-semibold text-white">
+        <a href={href} target="_blank" rel="noopener" class:list={[button, "shrink-0 bg-[var(--brand-primary)] text-white"]}>
           Iniciar conversa
         </a>
       </div>

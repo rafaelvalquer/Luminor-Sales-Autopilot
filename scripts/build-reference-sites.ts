@@ -152,11 +152,43 @@ const SPECS: ReferenceSpec[] = [
   },
 ];
 
-function svg(color: string, accent: string, label: string): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${color}"/><stop offset="1" stop-color="${accent}"/></linearGradient></defs><rect width="800" height="600" fill="url(#g)"/><circle cx="650" cy="110" r="170" fill="#ffffff" opacity="0.10"/><circle cx="120" cy="500" r="120" fill="#ffffff" opacity="0.08"/><text x="56" y="540" font-family="Georgia" font-size="64" fill="#ffffff" opacity="0.92">${label}</text></svg>`;
+function svg(color: string, accent: string, _label: string, variant = 0): string {
+  const gid = `g${variant}`;
+  const rid = `r${variant}`;
+  const fid = `f${variant}`;
+  const sid = `s${variant}`;
+  const compositions = [
+    `<circle cx="620" cy="140" r="210" fill="url(#${rid})" filter="url(#${sid})"/><circle cx="150" cy="500" r="160" fill="#ffffff" opacity="0.10"/><path d="M0 470 Q 260 360 520 470 T 800 430" stroke="#ffffff" stroke-opacity="0.28" fill="none" stroke-width="1.5"/>`,
+    `<rect x="70" y="90" width="310" height="400" rx="6" fill="#ffffff" opacity="0.06"/><circle cx="600" cy="340" r="170" fill="url(#${rid})" filter="url(#${sid})"/><path d="M70 520 H730" stroke="#ffffff" stroke-opacity="0.22"/>`,
+    `<path d="M-40 520 L280 160 L520 420 L840 90" stroke="#ffffff" stroke-opacity="0.24" fill="none" stroke-width="2"/><circle cx="280" cy="160" r="120" fill="url(#${rid})" filter="url(#${sid})"/><circle cx="520" cy="420" r="7" fill="#ffffff" opacity="0.7"/>`,
+    `<circle cx="400" cy="300" r="230" fill="none" stroke="#ffffff" stroke-opacity="0.18"/><circle cx="400" cy="300" r="150" fill="url(#${rid})" filter="url(#${sid})"/><circle cx="400" cy="300" r="70" fill="#ffffff" opacity="0.08"/>`,
+  ];
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 800 600">
+  <defs>
+    <linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="${color}"/>
+      <stop offset="0.65" stop-color="${accent}" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="${color}"/>
+    </linearGradient>
+    <radialGradient id="${rid}">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="${accent}" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="${sid}"><feGaussianBlur stdDeviation="34"/></filter>
+    <filter id="${fid}"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="3" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="linear" slope="0.22"/></feComponentTransfer></filter>
+  </defs>
+  <rect width="800" height="600" fill="url(#${gid})"/>
+  ${compositions[variant % compositions.length]}
+  <rect width="800" height="600" filter="url(#${fid})" opacity="0.55"/>
+</svg>`;
 }
 
-const dbPath = resolve("data/reference-sites.db");
+const premiumMode = process.argv.includes("--premium");
+const PREMIUM_FAMILIES = ["barbearia", "clinica_odontologia", "restaurante", "oficina_automotiva", "beleza_estetica"];
+const SPECS_TO_BUILD = premiumMode ? SPECS.filter((spec) => PREMIUM_FAMILIES.includes(spec.family)) : SPECS;
+const referenceDir = resolve(process.argv.find((arg) => arg.startsWith("--dir="))?.slice("--dir=".length) ?? "sites-out/reference");
+
+const dbPath = resolve(premiumMode ? "data/reference-premium.db" : "data/reference-sites.db");
 rmSync(dbPath, { force: true });
 const handle = openDatabase({ path: dbPath });
 const services = createServices({
@@ -179,10 +211,10 @@ mkdirSync(assetsDir, { recursive: true });
 const manifest: Array<{ family: string; label: string; siteId: string; buildId: string; outputPath: string }> = [];
 
 try {
-  for (const spec of SPECS) {
-    const images = ["01", "02", "03", "04"].map((n) => {
+  for (const spec of SPECS_TO_BUILD) {
+    const images = ["01", "02", "03", "04", "05"].map((n, index) => {
       const path = join(assetsDir, `${spec.family}-${n}.svg`);
-      writeFileSync(path, svg(spec.palette.primary, spec.palette.secondary, `${spec.company.split(" ")[0]} ${n}`));
+      writeFileSync(path, svg(spec.palette.primary, spec.palette.secondary, `${spec.company.split(" ")[0]} ${n}`, index));
       return path;
     });
 
@@ -192,7 +224,8 @@ try {
       source: "reference_site",
       city: spec.city,
       segment: spec.segment,
-      contactAuthorized: false,
+      contactAuthorized: true,
+      consentSource: "referência interna (site de demonstração)",
       notes: "Site de referência visual (dados de demonstração).",
     });
 
@@ -217,6 +250,7 @@ try {
       leadId: lead.id,
       name: `[REF] ${spec.company}`,
       templateFamily: spec.family,
+      purpose: "authorized_other",
       content: {
         hero: { title: spec.hero, subtitle: spec.subtitle, ctaLabel: "Falar no WhatsApp", eyebrow: spec.segment },
         about: { title: `Sobre ${spec.company}`, paragraphs: [spec.intro] },
@@ -249,9 +283,9 @@ try {
     console.log(`[ok] ${spec.family} -> ${build.outputPath}`);
   }
 
-  mkdirSync(resolve("sites-out/reference"), { recursive: true });
-  writeFileSync(resolve("sites-out/reference/manifest.json"), JSON.stringify(manifest, null, 2));
-  console.log(`\n${manifest.length} sites de referência gerados. Manifest: sites-out/reference/manifest.json`);
+  mkdirSync(referenceDir, { recursive: true });
+  writeFileSync(join(referenceDir, "manifest.json"), JSON.stringify(manifest, null, 2));
+  console.log(`\n${manifest.length} sites de referência gerados em ${referenceDir}.`);
 } finally {
   handle.close();
 }

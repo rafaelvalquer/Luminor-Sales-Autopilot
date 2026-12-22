@@ -65,9 +65,10 @@ function startServer(root: string): Promise<{ port: number; close: () => Promise
   });
 }
 
-const manifestPath = resolve("sites-out/reference/manifest.json");
+const referenceDir = resolve(process.argv.find((arg) => arg.startsWith("--dir="))?.slice("--dir=".length) ?? "sites-out/reference");
+const manifestPath = join(referenceDir, "manifest.json");
 if (!existsSync(manifestPath)) {
-  console.error("Manifesto ausente. Rode antes: npm run site:references");
+  console.error(`Manifesto ausente em ${manifestPath}. Rode antes: npm run site:references`);
   process.exit(1);
 }
 const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as ManifestEntry[];
@@ -77,7 +78,7 @@ if (targets.length === 0) {
   console.error(`Nenhuma família encontrada: ${familyArg}. Disponíveis: ${manifest.map((e) => e.family).join(", ")}`);
   process.exit(1);
 }
-const reportDir = resolve("sites-out/reference/lighthouse");
+const reportDir = join(referenceDir, "lighthouse");
 mkdirSync(reportDir, { recursive: true });
 
 const chromePath = [
@@ -130,7 +131,7 @@ try {
   await chrome.kill();
 }
 
-writeFileSync(resolve("sites-out/reference/lighthouse-report.json"), JSON.stringify(report, null, 2));
+writeFileSync(join(referenceDir, "lighthouse-report.json"), JSON.stringify(report, null, 2));
 const REQUIRED_CATEGORIES = ["performance", "accessibility", "best-practices"] as const;
 const failed = report.filter(
   (entry) =>
@@ -139,5 +140,5 @@ const failed = report.filter(
 );
 console.log(`\n${report.length} sites auditados. ${failed.length} abaixo da meta 90 (performance/acessibilidade/boas práticas).`);
 console.log("SEO de demonstração é noindex por regra comercial; deve ser validado no build de produção.");
-console.log("Relatório: sites-out/reference/lighthouse-report.json");
+console.log(`Relatório: ${join(referenceDir, "lighthouse-report.json")}`);
 if (failed.length > 0) process.exitCode = 1;

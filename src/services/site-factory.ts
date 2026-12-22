@@ -358,7 +358,6 @@ export function createSiteFactoryService(ctx: ServiceContext, deps: SiteFactoryO
     }
 
     const site = get(siteId);
-    if (environment === "demo") assertCommercialReadiness(site.leadId, "commercial_demo");
     const brandView = deps.brand.requireValidated(site.leadId);
     const content = parseContent(site);
     const family = getLayoutFamily(site.templateFamily ?? "servicos_gerais");

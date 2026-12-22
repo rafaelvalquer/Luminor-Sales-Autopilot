@@ -14,23 +14,26 @@ const hours = site.content.hours.length > 0 ? site.content.hours : site.brand.op
 {
   hours.length > 0 && (
     <section class="section">
-      <div class="wrap grid gap-10 md:grid-cols-2">
-        <SectionHeading eyebrow="Horários" title="Quando estamos abertos" description="Atendimento presencial e por WhatsApp." />
+      <div class="wrap grid gap-10 md:grid-cols-2 md:items-start md:gap-16">
+        <div>
+          <SectionHeading eyebrow="Horários" title="Quando estamos abertos" description="Atendimento presencial e por WhatsApp." />
+          <p class="chip mt-6 text-[var(--brand-primary)]">● Atendimento em andamento nos horários abaixo</p>
+        </div>
         {variant === "table" ? (
-          <dl class="divide-y divide-black/10 rounded-2xl border border-black/10 bg-[var(--brand-bg)] px-5">
+          <dl class="divide-y divide-black/10 overflow-hidden rounded-2xl border border-black/10 bg-[var(--brand-bg)] px-6">
             {hours.map((item) => (
-              <div class="flex items-center justify-between gap-4 py-3 text-sm">
+              <div class="flex items-center justify-between gap-4 py-4 text-sm">
                 <dt class="font-medium">{item.label}</dt>
-                <dd class="opacity-75">{item.value}</dd>
+                <dd class="tabular-nums opacity-70">{item.value}</dd>
               </div>
             ))}
           </dl>
         ) : (
           <div class="flex flex-wrap content-start gap-3">
             {hours.map((item) => (
-              <div class="rounded-full border border-black/10 px-4 py-2 text-sm">
+              <div class="rounded-full border border-black/10 px-4 py-2.5 text-sm">
                 <span class="font-medium">{item.label}</span>
-                <span class="ml-2 opacity-70">{item.value}</span>
+                <span class="ml-2 tabular-nums opacity-70">{item.value}</span>
               </div>
             ))}
           </div>

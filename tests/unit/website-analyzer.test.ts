@@ -76,4 +76,33 @@ describe("análise de presença digital", () => {
     const result = await createWebsiteAnalyzer({ fetchImpl, maxBytes: 50 }).analyze("https://example.com");
     expect(result.title).toBeNull();
   });
+
+  it("extrai pistas de identidade visual: cores, fontes, logo e canais", async () => {
+    const html = `<html><head>
+      <title>Studio Aurora</title>
+      <link rel="icon" href="/favicon.png" />
+      <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600&family=Inter&display=swap" rel="stylesheet" />
+      <style>
+        :root { --primary: #7c2d5b; --soft: #e7b4c9; --bg: #fffafc; }
+        body { font-family: "Nunito Sans", sans-serif; color: #2a1a22; }
+        .btn { background: #7c2d5b; }
+      </style>
+    </head><body>
+      <a href="https://instagram.com/studioaurora">Instagram</a>
+      <a href="https://wa.me/5511999998888">WhatsApp</a>
+      <form><input name="nome" /><button>Enviar</button></form>
+    </body></html>`;
+    const fetchImpl = (async () =>
+      new Response(html, { status: 200, headers: { "content-type": "text/html" } })) as typeof fetch;
+    const result = await createWebsiteAnalyzer({ fetchImpl }).analyze("https://studio.example.com");
+
+    expect(result.styleSignals.colors[0]?.value).toBe("#7c2d5b");
+    expect(result.styleSignals.colors[0]?.count).toBeGreaterThanOrEqual(2);
+    expect(result.styleSignals.fonts).toEqual(expect.arrayContaining(["Playfair Display", "Inter", "Nunito Sans"]));
+    expect(result.styleSignals.logoUrl).toBe("https://studio.example.com/favicon.png");
+    expect(result.styleSignals.socialLinks.instagram).toContain("instagram.com/studioaurora");
+    expect(result.styleSignals.socialLinks.whatsapp).toContain("wa.me/5511999998888");
+    expect(result.styleSignals.hasWhatsAppLink).toBe(true);
+    expect(result.styleSignals.hasContactForm).toBe(true);
+  });
 });

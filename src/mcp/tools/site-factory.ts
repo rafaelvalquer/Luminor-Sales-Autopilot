@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { listLayoutFamilies } from "../../domain/layout-families.js";
+import { listLayoutFamilies, segmentDesignBrief } from "../../domain/layout-families.js";
 import type { Services } from "../../services/app.js";
 import { runTool } from "../result.js";
 
@@ -16,16 +16,28 @@ export function registerSiteFactoryTools(server: McpServer, services: Services):
   );
 
   server.registerTool(
+    "design_brief_get",
+    {
+      description:
+        "Briefing de direção de arte para o segmento: postura visual, tipografia, paleta, movimentos de layout, direção de fotos, foco de conversão e o que evitar. Use antes de criar o site.",
+      inputSchema: { segment: z.string().min(2).max(120) },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ segment }) => runTool(() => segmentDesignBrief(segment)),
+  );
+
+  server.registerTool(
     "site_create",
     {
       description:
-        "Cria um projeto de site para um lead com perfil visual VALIDADO. O conteúdo é validado; a família de layout pode ser sugerida pelo segmento.",
+        "Cria um projeto de site para um lead com perfil visual VALIDADO. O conteúdo é validado; a família de layout pode ser sugerida pelo segmento. O portão comercial exige WhatsApp viável e autorização registrada.",
       inputSchema: {
         leadId: z.string().min(1),
         name: z.string().min(2).max(160).optional(),
         templateFamily: z.string().max(60).optional(),
         content: z.record(z.unknown()),
         dealId: z.string().optional(),
+        purpose: z.enum(["commercial_demo", "client_project", "authorized_other"]).optional(),
       },
     },
     async (args) => runTool(() => services.siteFactory.create(args)),
