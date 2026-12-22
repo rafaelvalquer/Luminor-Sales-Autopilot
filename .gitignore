@@ -1,0 +1,47 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+coverage/
+*.tsbuildinfo
+
+# Local runtime data (never version client data)
+data/
+*.db
+*.db-shm
+*.db-wal
+backups/
+
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+credentials/
+secrets/
+
+# WhatsApp / browser session state
+.wwebjs_auth/
+.wwebjs_cache/
+.whatsapp-session/
+screenshots/
+
+# Generated sites and deploy artifacts
+sites-out/
+.netlify/
+deployments/
+
+# Test artifacts
+test-results/
+playwright-report/
+.lighthouseci/
+
+# Logs
+logs/
+*.log
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
