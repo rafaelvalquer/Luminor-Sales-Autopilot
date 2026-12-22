@@ -82,6 +82,16 @@ A ausência de telefone em uma fonte (por exemplo, OpenStreetMap) não é ausên
 procure no site institucional da empresa, em páginas de contato públicas e em outras fontes
 autorizadas, registrando a origem de cada informação.
 
+A política central (`outreach_policy_check`) decide cada modalidade: iniciar abordagem, continuar
+negociação ou responder inbound. Ela separa autonomia operacional do Rafael, classificação
+comercial, disponibilidade do WhatsApp, autorização do destinatário, bloqueios, recusa, atendimento
+humano e estado da conversa. `canAutoReply` não é usada para primeira abordagem.
+
+A classificação comercial de leads pesquisados é automática pela pesquisa verificada; nunca
+reclassifique um contato pessoal. A autorização do destinatário continua obrigatória e não é
+inferida de telefone público. Falha em um lead é registrada e não interrompe os demais
+(`outreach_start_batch`).
+
 Sequência obrigatória antes de abordar:
 
 1. Empresa pesquisada e qualificada (dados reais, sem invenção).

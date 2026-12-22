@@ -36,6 +36,26 @@ Fonte canônica: `src/domain/business-rules.ts` e `BUSINESS_RULES.md`.
 - Publicação definitiva somente com pagamento integral confirmado manualmente.
 - Comprovante em imagem ou mensagem do cliente **nunca** confirma pagamento.
 
+## Política de comunicação (Outreach Policy Engine)
+
+Fonte única: `src/domain/outreach-policy.ts` (núcleo puro) + `src/services/outreach-policy.ts`
+(estado persistido). Use `outreach_policy_check` antes de agir.
+
+- `canInitiateOutreach`: primeira abordagem ativa.
+- `canContinueNegotiation`: continuidade de negociação/follow-up.
+- `canReplyToInbound`: resposta a mensagem recebida.
+- `evaluateOutreachEligibility`: decisão estruturada com motivo específico.
+
+Separações obrigatórias: autorização **operacional** do Rafael (persistente, `outreach.autonomy`),
+classificação comercial, disponibilidade do WhatsApp, autorização do **destinatário**, bloqueios,
+recusa, atendimento humano, primeira abordagem e continuação de negociação.
+
+`canAutoReply()` é apenas para resposta reativa inbound; **não** é a regra de primeira abordagem.
+
+A classificação comercial de leads prospectados é automática com base na pesquisa verificada
+(`autoClassification`); contatos inbound desconhecidos continuam `unclassified` até decisão
+administrativa. Nunca reclassifique um contato pessoal como comercial.
+
 ## Meta de campanha = contatos reais
 
 Quando o Rafael pedir **"Busque 30 clientes"**, a meta são **30 conversas comerciais efetivamente
@@ -87,6 +107,9 @@ permissão do sistema, custo não autorizado ou confirmação financeira.
 - A página de aquisição da Luminor (`/pedir-demonstracao` → `POST /public/demo-request`) é a fonte de
   interessados com consentimento explícito: registra origem, data, finalidade e texto aceito.
   Telefone comercial público NÃO é consentimento para mensagem promocional.
+- `POST /internal/admin/contacts/import` (token administrativo) importa indicações, clientes
+  existentes e bases autorizadas com `consentSource`/`consentText`/`consentAt`, preservando DNC e
+  contatos pessoais bloqueados.
 
 ## Design premium e qualidade visual
 

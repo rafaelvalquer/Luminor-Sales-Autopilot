@@ -33,6 +33,10 @@ A tag `v1.0.0-rc.1` ainda **não** foi criada: ver `RELEASE_CHECKLIST.md`.
 - Briefing de direção de arte por segmento (`design_brief_get`).
 - Design system premium da Site Factory: fontes reais com fallback, tipografia fluida, `@layer base`, acessibilidade, hero/serviços/galeria/sobre/diferenciais/CTA/contato redesenhados.
 - Conjunto premium de 5 sites de referência com screenshots desktop/mobile, revisão visual do Codex e Lighthouse >= 90.
+- Outreach Policy Engine central (primeira abordagem, negociação e resposta inbound com motivos específicos).
+- Classificação comercial automática de leads prospectados e importação administrativa de contatos autorizados.
+- Lote de abordagem com registro automático de falhas por lead, sem interromper a campanha.
+- Teste integrado controlado de campanha com 36 leads e 30 conversas estabelecidas.
 - Gateway WhatsApp com ingestão, outbox, lease/heartbeat, reconciliação de envios incertos.
 - Brand Intelligence versionada com origem, evidência e confiança por fato.
 - Prospecção OpenStreetMap/Overpass e adaptador Google Places; análise de presença digital com SSRF básico.

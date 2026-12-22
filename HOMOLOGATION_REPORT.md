@@ -7,7 +7,7 @@ Data: 2026-12-22. Regra: somente evidência real conta.
 
 | Item | Método | Evidência |
 | --- | --- | --- |
-| Suíte automatizada | `npm test` | 34 arquivos / 258 testes verdes |
+| Suíte automatizada | `npm test` | 36 arquivos / 274 testes verdes |
 | Tipos | `npm run typecheck` | sem erros |
 | Build Astro real de site | teste de integração | `index.html` + `obrigado/index.html` gerados |
 | 10 sites de referência | `npm run site:references` | 10/10 builds Astro reais |

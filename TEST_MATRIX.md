@@ -1,7 +1,7 @@
 # TEST_MATRIX.md
 
 **Execução:** `npm test` (Vitest) e `npm run typecheck`.
-**Último resultado:** 34 arquivos, 262 testes, todos passando (2026-12-22).
+**Último resultado:** 36 arquivos, 274 testes, todos passando (2026-12-22).
 
 ## Testes automatizados
 
@@ -19,7 +19,7 @@
 | `tests/integration/tasks.test.ts` | Integração | Dedupe, claim atômico, retry/backoff, dead letter, dueAt, lease, heartbeat, recuperação de abandonadas, propriedade por token, worker antigo, cancelamento concorrente | ✅ |
 | `tests/integration/payments.test.ts` | Integração | Condições/PIX, instruções idempotentes, pagamento informado → handoff, sem confirmação automática, confirmação/rejeição administrativa autorizada, entrada+saldo, bloqueio sem aprovação, domínio/HTTPS na publicação e entrega | ✅ |
 | `tests/integration/mcp.test.ts` | Integração | Ferramentas expostas, ausência de ferramentas de confirmação/admin, chamadas reais em memória, erro estruturado | ✅ |
-| `tests/integration/api.test.ts` | Integração | Health, autenticação operacional x administrativa, pausa/retomada, configuração PIX, confirmação manual via endpoint admin, assumir/devolver atendimento, 503 sem token, conta conectada, aquisição pública com consentimento/honeypot | ✅ |
+| `tests/integration/api.test.ts` | Integração | Health, autenticação operacional x administrativa, pausa/retomada, configuração PIX, confirmação manual via endpoint admin, assumir/devolver atendimento, 503 sem token, conta conectada, aquisição pública com consentimento/honeypot, importação autorizada com DNC/privacidade | ✅ |
 | `tests/integration/whatsapp.test.ts` | Integração | Ingestão inbound, dedupe, grupo, mídia, worker de envio, revalidação, falha temporária/definitiva, resultado incerto com reconciliação, interrupção durante envio, pausa global (canal fake) | ✅ |
 | `tests/integration/privacy.test.ts` | Segurança | Contato desconhecido não vira lead autorizado; não classificadas/pessoais ocultas do Codex; classificação business libera; bloqueio administrativo; resposta automática negada | ✅ |
 | `tests/integration/campaign-runner.test.ts` | Integração | Playbook, início de campanha com meta de conversas, vínculo/dedupe de leads, checkpoint sem evidência recusado, salto de estágio recusado, WhatsApp validado + autorização com evidência real, evidência anterior à campanha recusada, fila exata/paginação, exclusão de atendimento humano, bloqueio/retomada, auditoria PIX, descarte, portão de site, caixa de retomada | ✅ |
@@ -31,9 +31,11 @@
 | `tests/unit/gateway-control.test.ts` | Unitário | Cliente local de status/página QR com token operacional, erro HTTP estruturado e exigência de token | ✅ |
 | `tests/unit/contact-extractor.test.ts` | Unitário | Extração de `wa.me`, `tel:`, `mailto:` e telefone anunciado; descarte de inválidos; busca de página de contato; bloqueio SSRF | ✅ |
 | `tests/unit/identity-disclosure.test.ts` | Unitário | Detecção de pergunta de identidade (Rafael/humano/bot), não confundir dúvida comercial, resposta honesta que nunca afirma ser o Rafael | ✅ |
+| `tests/unit/outreach-policy.test.ts` | Unitário | Política central: autonomia operacional, autorização do destinatário, classificação, DNC/bloqueio, WhatsApp não verificado/inválido, duplicidade/incerteza, limites, conversa pausada/humana, negociação e resposta inbound | ✅ |
+| `tests/integration/campaign-30-leads.test.ts` | Integração controlada | Campanha com 36 leads: 33 abordagens, 30 conversas, recusas, inválido, aguardando consentimento, duplicidade, reinício, negociação preservada e transferência após pagamento | ✅ |
 | `tests/unit/prospecting-sources.test.ts` | Unitário | Mapeamento de segmentos OSM, consulta Overpass, parsing/dedupe, fallback entre endpoints, Google Places (corpo, parsing, chave, headers) | ✅ |
 | `tests/unit/website-analyzer.test.ts` | Segurança/Unitário | Bloqueio SSRF, site moderno/antigo, redirect privado, falha de rede, limite de HTML, pistas de identidade (cores/fontes/logo/canais) | ✅ |
-| `tests/integration/prospecting.test.ts` | Integração | Busca com fonte fake, análise de presença, score, duplicidade, registro em lote/dedupe, fonte desconhecida, enriquecimento de telefone/e-mail pelo site institucional | ✅ |
+| `tests/integration/prospecting.test.ts` | Integração | Busca com fonte fake, análise de presença, score, duplicidade, registro em lote/dedupe com classificação automática, fonte desconhecida, enriquecimento de telefone/e-mail pelo site institucional | ✅ |
 | `tests/integration/brand-intelligence.test.ts` | Integração | Perfil versionado, validação, contraste, avisos de confiança/fotos, lead inexistente | ✅ |
 | `tests/integration/site-factory.test.ts` | Integração | Perfil validado obrigatório, portão comercial (WhatsApp viável + autorização), builds demo/staging/produção com marcador de ambiente, noindex x canonical, produção exige domínio, idempotência, imutabilidade, isolamento de mídia concorrente, falha de build e reprovação de qualidade | ✅ |
 | `tests/integration/site-factory-real-build.test.ts` | E2E local | Build Astro + Tailwind real do site gerado, saída com `index.html` e página de agradecimento (executa quando a fábrica está instalada) | ✅ |

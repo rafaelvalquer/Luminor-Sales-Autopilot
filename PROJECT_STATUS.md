@@ -2,7 +2,7 @@
 
 **Última atualização:** 2026-12-22 (prospecção ativa, funil de contatos reais e meta de conversas)
 **Fase atual:** P0–P3 concluídas; P4 parcial; P5 (núcleo) e P6 concluídas; núcleo de P9 implementado; P7/P15 em progresso (Brand Intelligence e Site Factory funcionais); P11/P13 com campanha orientada a conversas.
-**Qualidade:** `npm run typecheck` limpo; `npm test` com 34 arquivos e 262 testes passando; dashboard compila com `npm run build` em `dashboard/`.
+**Qualidade:** `npm run typecheck` limpo; `npm test` com 36 arquivos e 274 testes passando; dashboard compila com `npm run build` em `dashboard/`.
 
 ## Entregue
 
@@ -166,6 +166,24 @@
 - **Ainda pendente:** resposta inbound de um segundo aparelho/conta autorizada e retomada da
   negociação; o autoenvio não exercita mensagem recebida de terceiro. Nenhuma conversa comercial
   real com cliente foi declarada.
+
+### Outreach Policy Engine e campanha controlada de 30 conversas (2026-12-22)
+- Camada central `src/domain/outreach-policy.ts` + `src/services/outreach-policy.ts` com
+  `canInitiateOutreach`, `canContinueNegotiation`, `canReplyToInbound` e `evaluateOutreachEligibility`,
+  retornando código e motivo específicos. `canAutoReply` ficou restrito a resposta reativa inbound.
+- Separação explícita: autonomia operacional do Rafael (persistente), classificação comercial,
+  disponibilidade do WhatsApp, autorização do destinatário, bloqueios, recusa, atendimento humano,
+  primeira abordagem e continuação de negociação.
+- Classificação comercial automática de leads prospectados com base na pesquisa verificada
+  (`autoClassification`), nunca sobre contatos pessoais; inbound desconhecido continua não classificado.
+- Importação administrativa de contatos autorizados (indicações, clientes existentes, bases
+  autorizadas) com `consentSource`, `consentText`, `consentAt`, preservando DNC e privacidade.
+- `outreach_start_batch` agora registra falhas por lead no estado da campanha: inválido vira contato
+  inválido, DNC vira recusa e falta de autorização fica bloqueado aguardando consentimento, sem
+  interromper as demais oportunidades.
+- Teste integrado controlado (fonte/canal fake, **não homologação real**): 36 leads, 33 abordagens,
+  30 conversas estabelecidas, recusas, número inválido, aguardando consentimento, duplicidade,
+  retomada em outro processo, negociação preservada e transferência após pagamento informado.
 
 ### P8 - Netlify (núcleo implementado)
 - Cliente da API Netlify: criação de site, consulta, listagem, deploy por digest (upload só do necessário), polling, rollback, domínio próprio e SSL.

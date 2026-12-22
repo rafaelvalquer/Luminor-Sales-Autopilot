@@ -88,6 +88,13 @@ Demonstrações comerciais (antes do fechamento) são publicadas como preview n�
 - A autorização **operacional** do Rafael (Codex agir sem aprovar cada mensagem) é persistente e
   separada da autorização do destinatário, da elegibilidade do lead, de bloqueios e do estado da
   conversa. Ela é concedida/revogada por ação administrativa e vale entre campanhas.
+- A decisão de comunicação é centralizada no Outreach Policy Engine
+  (`canInitiateOutreach`, `canContinueNegotiation`, `canReplyToInbound`,
+  `evaluateOutreachEligibility`); `canAutoReply` vale apenas para resposta reativa inbound.
+- A classificação comercial de leads prospectados pode ser automática com base na pesquisa
+  verificada; contatos pessoais nunca são reclassificados e inbound desconhecido permanece restrito.
+- Contatos com autorização verificável (indicação, cliente existente, base autorizada) entram pela
+  página de aquisição ou por importação administrativa, com origem, data e texto da autorização.
 - O primeiro contato comercial pode ser iniciado pelo Codex: cria a conversa no CRM se não existir,
   enfileira a mensagem individual e o worker do gateway enfileirado → enviado → entregue/lido.
   Não depende de mensagem recebida, histórico anterior ou intervenção do Rafael na conversa.
