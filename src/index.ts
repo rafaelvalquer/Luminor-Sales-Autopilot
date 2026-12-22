@@ -11,6 +11,8 @@ const handle = openDatabase({ path: env.LUMINOR_DB_PATH });
 const services = createServices({
   db: handle.db,
   automationPausedByDefault: env.LUMINOR_AUTOMATION_PAUSED,
+  pixKeyType: env.PIX_KEY_TYPE,
+  ...(env.PIX_KEY ? { pixKey: env.PIX_KEY } : {}),
 });
 
 const app = await buildApiServer({ services, env, logger });

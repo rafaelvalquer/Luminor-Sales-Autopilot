@@ -47,7 +47,7 @@ SQLite com `journal_mode=WAL`, `foreign_keys=ON`, `busy_timeout=5000`. Um único
 Migrações versionadas em `drizzle/` e aplicadas via `drizzle-orm/better-sqlite3/migrator`.
 
 Tabelas principais: `settings`, `campaigns`, `leads`, `conversations`, `messages`, `deals`, `sites`,
-`payments`, `domains`, `renewals`, `tasks`, `audit_log`, `idempotency_keys`, `events`.
+`payments`, `domains`, `renewals`, `handoffs`, `tasks`, `audit_log`, `idempotency_keys`, `events`.
 
 Convenções:
 - ids com prefixo por entidade (`lead_...`, `msg_...`);
@@ -60,13 +60,34 @@ Convenções:
 | Porta | Adaptador real | Estado |
 | --- | --- | --- |
 | `CommunicationChannel` | `whatsapp-web.js` | fase P5 |
-| `PaymentGateway` | Asaas | fase P8 (fake para dev/testes agora) |
-| `HostingProvider` | Netlify | fase P9 |
+| `HostingProvider` | Netlify | fase P8 |
 | `DomainRegistrar` | registrador manual/API | fase P10 |
 | `ProspectingSource` | fontes autorizadas | fase P6 |
 
+Não existe porta de gateway financeiro: o pagamento é PIX direto para o Rafael e a confirmação é
+manual (administrador), com auditoria de data, valor e autor.
+
 Adaptadores externos nunca são exigidos pelos testes unitários: as portas têm fakes determinísticos.
 Homologação real é registrada em `TEST_MATRIX.md` somente com evidência.
+
+## Pagamentos e transferência de atendimento
+
+```
+Codex: payment_conditions_get / payment_prepare_pix_message
+   → payment_instructions_sent (cria cobrança esperada, status pending)
+Cliente informa pagamento / manda comprovante
+   → payment_report_received
+       payment.status = reported        (PAYMENT_REPORTED)
+       task payment.confirm_manual      (fila persistente)
+       handoff registrado + resumo      (empresa, valor, modalidade, pendências...)
+       conversation.status = human     (respostas automáticas suspensas)
+Rafael (API administrativa / painel)
+   → confirmar (data, valor, autor, auditoria) ou rejeitar
+   → devolver atendimento ao Codex ou finalizar contratação
+```
+
+O Codex não tem ferramenta de confirmação: `payments.admin*` só é exposto na API local autenticada.
+A chave PIX vem do `.env` local ou do painel (`settings`), nunca do repositório.
 
 ## Segurança de conteúdo não confiável
 
@@ -79,7 +100,7 @@ Mensagens recebidas, páginas web e materiais do cliente são tratados como dado
 ## Idempotência e recuperação
 
 - Escritas em transação (`db.transaction`).
-- `idempotency_keys` protege operações repetíveis (cobrança, envio, deploy).
+- `idempotency_keys` protege operações repetíveis (cobrança esperada, envio, deploy).
 - Mensagens inbound deduplicadas por `(channel, external_id)`.
 - Tarefas com `attempts`/`max_attempts`, erro registrado e retomada após reinício.
 - Checkpoint = estado persistido no banco; nada essencial vive apenas na memória do processo.

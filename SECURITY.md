@@ -3,9 +3,9 @@
 ## Modelo de ameaça
 
 Aplicação local, operada pelo Codex, com dados de clientes, sessão de WhatsApp e credenciais de
-gateway/hospedagem. Ativos a proteger:
+hospedagem. Ativos a proteger:
 
-1. Credenciais (`.env`, sessão WhatsApp, tokens Netlify/Asaas).
+1. Credenciais (`.env`, chave PIX, sessão WhatsApp, token Netlify).
 2. Dados pessoais e histórico de conversas (LGPD).
 3. Integridade das regras comerciais e da trilha de auditoria.
 4. Dinheiro: cobranças e confirmação de pagamentos.
@@ -33,13 +33,15 @@ gateway/hospedagem. Ativos a proteger:
 - Reautorização de DNC só com intervenção humana auditada.
 - Não há mecanismos de evasão de bloqueio, disparo em massa não solicitado ou contorno de limites do WhatsApp.
 
-## Pagamentos
+## Pagamentos (PIX manual)
 
-- Confirmação SOMENTE por evento autenticado do gateway ou consulta autenticada.
-- Nunca por print, áudio, mensagem ou comprovante do cliente.
-- Idempotência por pagamento e por evento; divergência de valor não confirma e abre revisão.
-- Nenhuma ferramenta MCP permite confirmar pagamento manualmente.
-- Publicação definitiva exige quitação integral confirmada.
+- O Codex NUNCA confirma recebimento; o máximo que ele registra é `reported` (PAYMENT_REPORTED).
+- Confirmação/rejeição é ação administrativa na API/painel, com data, valor, autor e auditoria.
+- Comprovante é armazenado como evidência; nunca é prova suficiente.
+- Divergência entre valor esperado, informado e recebido abre revisão humana.
+- Nenhuma ferramenta MCP permite confirmar pagamento.
+- Publicação definitiva exige quitação integral confirmada manualmente.
+- Chave PIX: não versionar e mascarar em logs/auditoria.
 
 ## API local
 

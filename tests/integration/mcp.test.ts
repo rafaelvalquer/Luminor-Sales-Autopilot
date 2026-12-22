@@ -41,10 +41,51 @@ describe("servidor MCP (transporte em memória)", () => {
         "lead_list",
         "message_queue_reply",
         "deal_transition",
-        "payment_create_charge",
+        "payment_conditions_get",
+        "payment_prepare_pix_message",
+        "payment_report_received",
+        "handoff_to_human",
+        "balance_due_get",
+        "sales_awaiting_confirmation_list",
         "audit_list",
       ]),
     );
+    // Ações administrativas e confirmação financeira NUNCA são expostas ao Codex.
+    for (const forbidden of [
+      "payment_create_charge",
+      "payment_sync_status",
+      "payment_confirm",
+      "admin_confirm_payment",
+    ]) {
+      expect(names).not.toContain(forbidden);
+    }
+    expect(names.filter((name) => name.startsWith("admin_"))).toEqual([]);
+  });
+
+  it("registra pagamento informado via MCP e transfere para humano", async () => {
+    const lead = ctx.services.leads.upsert({
+      companyName: "MCP PIX",
+      phone: "11944443333",
+      source: "teste",
+      contactAuthorized: true,
+    });
+    const conversation = ctx.services.conversations.ensureConversation(lead.id);
+    const deal = ctx.services.deals.create({ leadId: lead.id, modality: "full" });
+    ctx.services.deals.transition(deal.id, "proposal_sent");
+    ctx.services.deals.transition(deal.id, "contract_signed");
+    ctx.services.deals.transition(deal.id, "awaiting_payment");
+
+    const result = parseToolResult(
+      await client.callTool({
+        name: "payment_report_received",
+        arguments: { dealId: deal.id, conversationId: conversation.id, note: "pix feito" },
+      }),
+    ) as { payment: { status: string }; handoff: { id: string }; summary: { pendingItems: string[] } };
+
+    expect(result.payment.status).toBe("reported");
+    expect(result.handoff.id).toBeTruthy();
+    expect(result.summary.pendingItems.length).toBeGreaterThan(0);
+    expect(ctx.services.conversations.getConversation(conversation.id).status).toBe("human");
   });
 
   it("executa lead_upsert e lead_list", async () => {

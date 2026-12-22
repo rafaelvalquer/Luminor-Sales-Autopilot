@@ -55,10 +55,13 @@ Análise de identidade visual, `brand-profile.json`, Astro + Tailwind, 10 famíl
 Deploy preview/staging/produção, status, rollback, domínio, HTTPS, limites e custos.
 **Saída:** demonstração publicada em preview não indexável.
 
-### P9 — Financeiro Asaas
-Porta `PaymentGateway`, adaptador Asaas, cobrança integral/entrada/saldo, webhook autenticado,
-idempotência, conciliação, propostas, contratos e relatórios.
-**Saída:** pagamento confirmado apenas pelo gateway.
+### P9 — Financeiro PIX manual e transferência para atendimento humano
+Pagamento por PIX direto para o Rafael (sem gateway), configuração local da chave (painel + `.env`),
+mensagem PIX, registro de instruções enviadas, registro de pagamento informado pelo cliente
+(PAYMENT_REPORTED), comprovante, tarefa de confirmação manual, resumo da venda, transferência da
+conversa para o Rafael, confirmação/rejeição administrativa auditada, controle de saldo e renovação.
+**Saída:** dinheiro só é considerado recebido após confirmação manual do administrador; nenhuma ação
+financeira é executável pelo Codex.
 
 ### P10 — Domínios e renovações
 Abstração de registrador, disponibilidade, registro autorizado, DNS, vínculo Netlify, HTTPS,
@@ -72,6 +75,9 @@ Máquina de estados completa, follow-ups, resumos, objeções, handoff humano, p
 ### P12 — Dashboard administrativo
 React + Vite + Tailwind: campanhas, leads, CRM, conversas, sites, templates, pagamentos,
 domínios, renovações, tarefas, relatórios, configurações, logs, monitoramento, pausa e intervenção.
+Ações administrativas: confirmar/rejeitar pagamento, assumir atendimento, devolver ao Codex,
+registrar saldo, finalizar contratação, publicar site definitivo, registrar domínio e programar
+renovação.
 **Saída:** operação administrável sem terminal.
 
 ### P13 — Agendador e recuperação
@@ -96,8 +102,9 @@ Instalador PowerShell, configuração guiada, manuais de instalação e operaç�
 
 ### P18 — Homologação assistida
 Ciclo completo em ambiente controlado (dry-run): pesquisa → site → demo → contato autorizado →
-negociação → contratação → cobrança sandbox → confirmação → personalização → aprovação → quitação →
-domínio → publicação → entrega → renovação. Sem contatos, cobranças ou compras reais.
+negociação → contratação → instruções PIX → cliente informa pagamento → confirmação manual →
+personalização → aprovação → quitação → domínio → publicação → entrega → renovação. Sem contatos,
+pagamentos ou compras reais.
 **Saída:** relatório de homologação com evidências e pendências externas.
 
 ### P19 — Prontidão de produção e entrega
@@ -107,7 +114,7 @@ Checklist de produção, limites externos documentados, handover, treinamento e 
 ## Dependências externas (bloqueios possíveis)
 
 - Sessão real do WhatsApp (QR exige o celular do Rafael).
-- Chaves Asaas (sandbox e produção) e webhook público/ngrok autorizado.
+- Chave PIX local configurada (`.env` ou painel) — nunca versionada.
 - Token Netlify.
 - Credenciais do registrador de domínios.
 - Codex conectado ao MCP para operação real.

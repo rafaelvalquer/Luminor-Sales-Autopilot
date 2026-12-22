@@ -169,15 +169,57 @@ export function getBusinessRulesSnapshot() {
       balanceCondition: plan.balanceCondition,
     })),
     renewalCents: PRODUCT.renewalCents,
+    paymentMethod: {
+      type: "PIX",
+      beneficiary: "Luminor Software (Rafael)",
+      note: "A chave PIX é obtida da configuração local, nunca versionada no repositório.",
+    },
     rules: [
       "Preço fixo do primeiro ano: R$ 297,00, incluindo domínio .com.br e hospedagem Netlify.",
       "Modalidades: integral de R$ 297,00 ou entrada de R$ 148,50 + saldo de R$ 148,50 após finalização e aprovação.",
       "Renovação anual: R$ 99,00, incluindo domínio e hospedagem.",
       "Não oferecer descontos. Não alterar valores.",
       "Não prometer funcionalidades fora do escopo.",
-      "Não publicar definitivamente antes da confirmação integral do pagamento pelo gateway.",
-      "Pagamentos são confirmados exclusivamente pelo gateway financeiro, nunca por mensagem ou comprovante.",
+      "Não publicar definitivamente antes da confirmação integral do pagamento.",
+      "Pagamentos por PIX são confirmados manualmente pelo Rafael; o Codex nunca confirma recebimento.",
+      "Comprovante ou mensagem do cliente apenas registra a informação, nunca confirma o pagamento.",
       "Valores monetários sempre inteiros em centavos.",
     ],
   };
+}
+
+export interface PricingConfig {
+  sitePriceCents: number;
+  initialPaymentCents: number;
+  finalPaymentCents: number;
+  annualRenewalCents: number;
+}
+
+/**
+ * A configuração local pode declarar os preços, mas eles não podem divergir da
+ * tabela oficial. Mudança de preço exige alteração deliberada deste módulo.
+ */
+export function assertOfficialPricing(config: PricingConfig): void {
+  const problems: string[] = [];
+  if (config.sitePriceCents !== PRODUCT.firstYearCents) {
+    problems.push(`SITE_PRICE_CENTS=${config.sitePriceCents} difere de ${PRODUCT.firstYearCents}`);
+  }
+  if (config.initialPaymentCents !== DEPOSIT_CENTS) {
+    problems.push(`INITIAL_PAYMENT_CENTS=${config.initialPaymentCents} difere de ${DEPOSIT_CENTS}`);
+  }
+  if (config.finalPaymentCents !== BALANCE_CENTS) {
+    problems.push(`FINAL_PAYMENT_CENTS=${config.finalPaymentCents} difere de ${BALANCE_CENTS}`);
+  }
+  if (config.initialPaymentCents + config.finalPaymentCents !== config.sitePriceCents) {
+    problems.push("Entrada + saldo deve ser igual ao preço do site.");
+  }
+  if (config.annualRenewalCents !== PRODUCT.renewalCents) {
+    problems.push(`ANNUAL_RENEWAL_CENTS=${config.annualRenewalCents} difere de ${PRODUCT.renewalCents}`);
+  }
+  if (problems.length > 0) {
+    throw new BusinessRuleError(
+      "Configuração de preços diverge das regras comerciais definitivas. Corrija o .env.",
+      { problems },
+    );
+  }
 }

@@ -97,6 +97,22 @@ describe("conversas e mensagens (integração SQLite)", () => {
     expect(ctx.services.conversations.queueReply({ conversationId: conversation.id, body: "Oi" }).message.status).toBe("queued");
   });
 
+  it("transfere para atendimento humano e devolve ao Codex", () => {
+    const lead = createAuthorizedLead();
+    const conversation = ctx.services.conversations.ensureConversation(lead.id);
+    const human = ctx.services.conversations.handoffToHuman(conversation.id, "cliente pediu uma pessoa");
+    expect(human.status).toBe("human");
+    expect(human.assignedTo).toBe("human");
+    expect(() =>
+      ctx.services.conversations.queueReply({ conversationId: conversation.id, body: "Oi" }),
+    ).toThrow(/humano/);
+
+    const returned = ctx.services.conversations.returnToCodex(conversation.id, "human:test");
+    expect(returned.status).toBe("open");
+    expect(returned.assignedTo).toBe("codex");
+    expect(ctx.services.conversations.queueReply({ conversationId: conversation.id, body: "Oi" }).message.status).toBe("queued");
+  });
+
   it("recupera contexto com histórico e nota de confiança", () => {
     const lead = createAuthorizedLead();
     ctx.services.conversations.ingestInbound({ leadId: lead.id, externalId: "wamid.ctx", body: "Mensagem do cliente" });

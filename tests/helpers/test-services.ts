@@ -1,16 +1,19 @@
 import { createServices, type Services } from "../../src/services/app.js";
-import { FakePaymentGateway } from "./fake-payment-gateway.js";
+import type { DatabaseHandle } from "../../src/db/client.js";
 import { createTestDatabase } from "./test-db.js";
 
 export interface TestServices {
   services: Services;
-  gateway: FakePaymentGateway;
+  handle: DatabaseHandle;
   close(): void;
 }
 
-export function createTestServices(): TestServices {
+export function createTestServices(overrides: { pixKey?: string } = {}): TestServices {
   const handle = createTestDatabase();
-  const gateway = new FakePaymentGateway();
-  const services = createServices({ db: handle.db, paymentGateway: gateway });
-  return { services, gateway, close: () => handle.close() };
+  const services = createServices({
+    db: handle.db,
+    pixKeyType: "PHONE",
+    pixKey: overrides.pixKey ?? "+5511999999999",
+  });
+  return { services, handle, close: () => handle.close() };
 }

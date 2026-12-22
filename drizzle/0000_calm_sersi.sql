@@ -33,6 +33,9 @@ CREATE TABLE `conversations` (
 	`summary` text,
 	`last_message_at` integer,
 	`unread_count` integer DEFAULT 0 NOT NULL,
+	`assigned_to` text DEFAULT 'codex' NOT NULL,
+	`handoff_at` integer,
+	`handoff_reason` text,
 	`created_at` integer NOT NULL,
 	`updated_at` integer NOT NULL,
 	FOREIGN KEY (`lead_id`) REFERENCES `leads`(`id`) ON UPDATE no action ON DELETE no action
@@ -90,6 +93,26 @@ CREATE TABLE `events` (
 --> statement-breakpoint
 CREATE INDEX `events_type_idx` ON `events` (`type`);--> statement-breakpoint
 CREATE INDEX `events_created_idx` ON `events` (`created_at`);--> statement-breakpoint
+CREATE TABLE `handoffs` (
+	`id` text PRIMARY KEY NOT NULL,
+	`conversation_id` text NOT NULL,
+	`deal_id` text,
+	`lead_id` text NOT NULL,
+	`kind` text NOT NULL,
+	`status` text DEFAULT 'pending' NOT NULL,
+	`reason` text,
+	`summary_json` text DEFAULT '{}' NOT NULL,
+	`created_at` integer NOT NULL,
+	`accepted_at` integer,
+	`resolved_at` integer,
+	`resolved_by` text,
+	FOREIGN KEY (`conversation_id`) REFERENCES `conversations`(`id`) ON UPDATE no action ON DELETE no action,
+	FOREIGN KEY (`deal_id`) REFERENCES `deals`(`id`) ON UPDATE no action ON DELETE no action,
+	FOREIGN KEY (`lead_id`) REFERENCES `leads`(`id`) ON UPDATE no action ON DELETE no action
+);
+--> statement-breakpoint
+CREATE INDEX `handoffs_status_idx` ON `handoffs` (`status`);--> statement-breakpoint
+CREATE INDEX `handoffs_conversation_idx` ON `handoffs` (`conversation_id`);--> statement-breakpoint
 CREATE TABLE `idempotency_keys` (
 	`key` text PRIMARY KEY NOT NULL,
 	`operation` text NOT NULL,
@@ -161,18 +184,21 @@ CREATE TABLE `payments` (
 	`deal_id` text,
 	`lead_id` text,
 	`kind` text NOT NULL,
-	`provider` text DEFAULT 'asaas' NOT NULL,
-	`external_id` text,
+	`method` text DEFAULT 'pix' NOT NULL,
 	`amount_cents` integer NOT NULL,
+	`reported_amount_cents` integer,
+	`confirmed_amount_cents` integer,
 	`status` text DEFAULT 'pending' NOT NULL,
-	`billing_type` text,
-	`invoice_url` text,
 	`due_date` text,
-	`paid_at` integer,
+	`reported_at` integer,
+	`reported_note` text,
+	`proof_path` text,
+	`confirmed_at` integer,
 	`confirmed_by` text,
-	`gateway_event_id` text,
+	`rejected_at` integer,
+	`rejected_by` text,
+	`rejection_reason` text,
 	`idempotency_key` text NOT NULL,
-	`raw_json` text,
 	`created_at` integer NOT NULL,
 	`updated_at` integer NOT NULL,
 	FOREIGN KEY (`deal_id`) REFERENCES `deals`(`id`) ON UPDATE no action ON DELETE no action,
@@ -180,8 +206,6 @@ CREATE TABLE `payments` (
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `payments_idempotency_uq` ON `payments` (`idempotency_key`);--> statement-breakpoint
-CREATE UNIQUE INDEX `payments_gateway_event_uq` ON `payments` (`gateway_event_id`);--> statement-breakpoint
-CREATE UNIQUE INDEX `payments_external_uq` ON `payments` (`provider`,`external_id`);--> statement-breakpoint
 CREATE INDEX `payments_deal_idx` ON `payments` (`deal_id`);--> statement-breakpoint
 CREATE INDEX `payments_status_idx` ON `payments` (`status`);--> statement-breakpoint
 CREATE TABLE `renewals` (

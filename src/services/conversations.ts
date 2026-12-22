@@ -239,7 +239,14 @@ export function createConversationService(ctx: ServiceContext, deps: { tasks: Ta
         throw new AuthorizationError("Contato não autorizado para este lead. Registre a autorização antes de enviar.");
       }
       if (conversation.status !== "open") {
-        const label = conversation.status === "paused" ? "pausada" : conversation.status === "closed" ? "encerrada" : conversation.status;
+        const label =
+          conversation.status === "paused"
+            ? "pausada"
+            : conversation.status === "human"
+              ? "em atendimento humano"
+              : conversation.status === "closed"
+                ? "encerrada"
+                : conversation.status;
         throw new AuthorizationError(`Conversa está ${label}: envio bloqueado até retomada.`);
       }
       const sanitized = sanitizeInboundText(input.body);
@@ -327,7 +334,10 @@ export function createConversationService(ctx: ServiceContext, deps: { tasks: Ta
           companyName: leads.companyName,
           channel: conversations.channel,
           status: conversations.status,
+          assignedTo: conversations.assignedTo,
           pauseReason: conversations.pauseReason,
+          handoffAt: conversations.handoffAt,
+          handoffReason: conversations.handoffReason,
           unreadCount: conversations.unreadCount,
           lastMessageAt: conversations.lastMessageAt,
           summary: conversations.summary,
@@ -394,6 +404,51 @@ export function createConversationService(ctx: ServiceContext, deps: { tasks: Ta
         .where(eq(conversations.id, conversationId))
         .run();
       recordAudit(ctx, { actor: "codex", action: "conversation.paused", entityType: "conversation", entityId: conversationId, detail: { reason } });
+      return getConversation(conversationId);
+    },
+
+    /** Transfere a conversa para atendimento humano (Rafael) e suspende respostas automáticas. */
+    handoffToHuman(conversationId: string, reason: string, actor = "codex"): ConversationRow {
+      getConversation(conversationId);
+      const now = ctx.clock();
+      ctx.db
+        .update(conversations)
+        .set({
+          status: "human",
+          assignedTo: "human",
+          handoffAt: now,
+          handoffReason: reason,
+          pauseReason: reason,
+          updatedAt: now,
+        })
+        .where(eq(conversations.id, conversationId))
+        .run();
+      recordAudit(ctx, {
+        actor,
+        action: "conversation.handoff_to_human",
+        entityType: "conversation",
+        entityId: conversationId,
+        detail: { reason },
+      });
+      recordEvent(ctx, { type: "conversation.handoff_to_human", entityType: "conversation", entityId: conversationId, payload: { reason } });
+      return getConversation(conversationId);
+    },
+
+    /** Devolve o atendimento ao Codex (ação administrativa). Bloqueado para do_not_contact. */
+    returnToCodex(conversationId: string, actor = "human"): ConversationRow {
+      const conversation = getConversation(conversationId);
+      const lead = getLead(conversation.leadId);
+      if (lead.doNotContact) {
+        throw new AuthorizationError("Lead marcado do_not_contact: atendimento não pode ser devolvido ao Codex.");
+      }
+      const now = ctx.clock();
+      ctx.db
+        .update(conversations)
+        .set({ status: "open", assignedTo: "codex", handoffAt: null, handoffReason: null, pauseReason: null, updatedAt: now })
+        .where(eq(conversations.id, conversationId))
+        .run();
+      recordAudit(ctx, { actor, action: "conversation.returned_to_codex", entityType: "conversation", entityId: conversationId });
+      recordEvent(ctx, { type: "conversation.returned_to_codex", entityType: "conversation", entityId: conversationId });
       return getConversation(conversationId);
     },
 

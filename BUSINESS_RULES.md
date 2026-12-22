@@ -21,12 +21,19 @@ A fonte executável da verdade é `src/domain/business-rules.ts`; qualquer diver
 
 Soma das parcelas = `29700`. Qualquer proposta fora dessas duas modalidades é inválida.
 
+## Meio de pagamento
+
+- PIX direto para a conta do Rafael (Luminor Software). Sem gateway financeiro externo.
+- Chave PIX configurável no `.env` local (`PIX_KEY_TYPE`, `PIX_KEY`) ou pelo painel administrativo.
+- A chave PIX **nunca** é versionada no GitHub, registrada em log ou auditoria sem máscara.
+- O Codex pode consultar as condições e montar a mensagem de PIX, mas **nunca** confirma recebimento.
+
 ## Proibições absolutas
 
 - Não oferecer desconto, brinde, cortesia ou parcelamento fora das modalidades acima.
 - Não alterar valores por região, prazo, urgência ou objeção.
 - Não prometer funcionalidade fora do escopo (loja, sistema, integrações não contratadas, SEO pago...).
-- Não publicar definitivamente sem pagamento integral confirmado pelo gateway.
+- Não publicar definitivamente sem pagamento integral confirmado manualmente pelo Rafael.
 - Não confirmar pagamento por print, áudio, mensagem ou comprovante do cliente.
 - Não renovar, registrar domínio definitivo ou alterar titularidade sem pagamento confirmado.
 
@@ -45,23 +52,29 @@ Demonstrações comerciais (antes do fechamento) são publicadas como preview n�
 
 - Anual, R$ 99,00, incluindo domínio e hospedagem.
 - Gerada como tarefa/registro `renewals` com vencimento na data do domínio.
-- Cobrança criada no gateway; confirmação somente por evento autenticado do gateway.
+- Pagamento por PIX/manual; confirmação exclusiva do Rafael, com auditoria.
 - Domínio em nome do cliente; renovação não paga → alerta e suspensão planejada, nunca transferência silenciosa.
 
 ## Valores monetários
 
 - Sempre inteiros em centavos (`29700`), nunca `297.0` ou float.
 - Formatação para exibição: `formatBRL(29700) === "R$ 297,00"`.
-- Valores recebidos de fora (gateway, planilha) são convertidos para centavos com validação estrita.
+- Valores recebidos de fora (planilha, mensagem, comprovante) são convertidos para centavos com validação estrita.
 
-## Confirmação de pagamento
+## Confirmação de pagamento (manual, exclusiva do Rafael)
 
-- Fonte única: evento/webhook autenticado do gateway (Asaas) ou consulta autenticada de status.
-- Idempotência por `external_id` do pagamento e por `gateway_event_id`.
-- Divergência de valor → não confirmar; abrir tarefa de revisão manual.
-- Estorno/chargeback → reverter estado comercial e pausar publicação.
+1. O cliente informa o pagamento (texto ou comprovante).
+2. O Codex registra a informação, guarda o comprovante quando disponível e muda o pagamento para `reported` (PAYMENT_REPORTED).
+3. O Codex cria a tarefa de confirmação manual, pausa as respostas comerciais automáticas e transfere a conversa para o Rafael.
+4. O Rafael confere o comprovante **e o extrato bancário** e confirma ou rejeita no painel/API administrativa.
+5. A confirmação manual grava data, valor recebido, autor e auditoria.
+6. Somente após a confirmação o negócio avança para pago/entrada paga.
 
-## Conduta de comunicação
+- O Codex nunca confirma que o dinheiro foi recebido.
+- Divergência de valor → não confirmar; registrar a divergência para revisão humana.
+- Estorno/chargeback → reverter estado comercial e pausar publicação (controle manual auditado).
+
+## Comunicação com clientes
 
 - Português brasileiro, tom natural e profissional.
 - Assinatura do Rafael é permitida como assinatura comercial autorizada.

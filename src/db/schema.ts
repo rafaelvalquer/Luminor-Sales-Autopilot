@@ -91,6 +91,9 @@ export const conversations = sqliteTable(
     summary: text("summary"),
     lastMessageAt: integer("last_message_at"),
     unreadCount: integer("unread_count").notNull().default(0),
+    assignedTo: text("assigned_to").notNull().default("codex"),
+    handoffAt: integer("handoff_at"),
+    handoffReason: text("handoff_reason"),
     ...timestamps(),
   },
   (t) => [
@@ -177,24 +180,25 @@ export const payments = sqliteTable(
     dealId: text("deal_id").references(() => deals.id),
     leadId: text("lead_id").references(() => leads.id),
     kind: text("kind").notNull(),
-    provider: text("provider").notNull().default("asaas"),
-    externalId: text("external_id"),
+    method: text("method").notNull().default("pix"),
     amountCents: integer("amount_cents").notNull(),
+    reportedAmountCents: integer("reported_amount_cents"),
+    confirmedAmountCents: integer("confirmed_amount_cents"),
     status: text("status").notNull().default("pending"),
-    billingType: text("billing_type"),
-    invoiceUrl: text("invoice_url"),
     dueDate: text("due_date"),
-    paidAt: integer("paid_at"),
+    reportedAt: integer("reported_at"),
+    reportedNote: text("reported_note"),
+    proofPath: text("proof_path"),
+    confirmedAt: integer("confirmed_at"),
     confirmedBy: text("confirmed_by"),
-    gatewayEventId: text("gateway_event_id"),
+    rejectedAt: integer("rejected_at"),
+    rejectedBy: text("rejected_by"),
+    rejectionReason: text("rejection_reason"),
     idempotencyKey: text("idempotency_key").notNull(),
-    rawJson: text("raw_json"),
     ...timestamps(),
   },
   (t) => [
     uniqueIndex("payments_idempotency_uq").on(t.idempotencyKey),
-    uniqueIndex("payments_gateway_event_uq").on(t.gatewayEventId),
-    uniqueIndex("payments_external_uq").on(t.provider, t.externalId),
     index("payments_deal_idx").on(t.dealId),
     index("payments_status_idx").on(t.status),
   ],
@@ -236,6 +240,33 @@ export const renewals = sqliteTable(
     ...timestamps(),
   },
   (t) => [index("renewals_due_idx").on(t.status, t.dueAt)],
+);
+
+/** Transferências de atendimento Codex → Rafael com resumo persistido. */
+export const handoffs = sqliteTable(
+  "handoffs",
+  {
+    id: text("id").primaryKey(),
+    conversationId: text("conversation_id")
+      .notNull()
+      .references(() => conversations.id),
+    dealId: text("deal_id").references(() => deals.id),
+    leadId: text("lead_id")
+      .notNull()
+      .references(() => leads.id),
+    kind: text("kind").notNull(),
+    status: text("status").notNull().default("pending"),
+    reason: text("reason"),
+    summaryJson: text("summary_json").notNull().default("{}"),
+    createdAt: integer("created_at").notNull(),
+    acceptedAt: integer("accepted_at"),
+    resolvedAt: integer("resolved_at"),
+    resolvedBy: text("resolved_by"),
+  },
+  (t) => [
+    index("handoffs_status_idx").on(t.status),
+    index("handoffs_conversation_idx").on(t.conversationId),
+  ],
 );
 
 export const tasks = sqliteTable(

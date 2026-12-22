@@ -39,8 +39,9 @@ npm test
 | `LUMINOR_INTERNAL_TOKEN` | token dos endpoints internos (>= 16 chars) | vazio |
 | `LUMINOR_OPERATOR_NAME` | nome do operador | `Rafael` |
 | `LUMINOR_AUTOMATION_PAUSED` | pausa inicial | `false` |
-| `ASAAS_API_KEY` | gateway financeiro (fase P8) | vazio |
-| `NETLIFY_AUTH_TOKEN` | hospedagem (fase P9) | vazio |
+| `PIX_KEY_TYPE` / `PIX_KEY` | chave PIX (painel ou `.env`; nunca versionar) | `PHONE` / vazio |
+| `SITE_PRICE_CENTS` / `INITIAL_PAYMENT_CENTS` / `FINAL_PAYMENT_CENTS` / `ANNUAL_RENEWAL_CENTS` | tabela oficial; valores divergentes impedem iniciar | 29700 / 14850 / 14850 / 9900 |
+| `NETLIFY_AUTH_TOKEN` | hospedagem (fase P8) | vazio |
 
 Nunca versione o `.env`. Segredos adicionais entram nas fases das integrações.
 
@@ -84,6 +85,18 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:4780/internal/automation/pa
 - Opt-out/recusa: `lead_mark_do_not_contact` (as conversas são pausadas).
 - O dashboard com interface visual está previsto na fase P12.
 
+## Financeiro manual (PIX)
+
+- Chave PIX: configure no `.env` local (`PIX_KEY_TYPE`, `PIX_KEY`) ou no painel/API (`PUT /internal/settings/pix`).
+- O Codex envia instruções de PIX e registra o pagamento informado, mas **nunca confirma recebimento**.
+- Vendas aguardando confirmação: `GET /internal/admin/payments/awaiting-confirmation`.
+- Confirmar: `POST /internal/admin/payments/:paymentId/confirm` (data, valor, autor e auditoria automáticos).
+- Rejeitar: `POST /internal/admin/payments/:paymentId/reject`.
+- Assumir atendimento: `POST /internal/admin/conversations/:conversationId/assume`.
+- Devolver ao Codex: `POST /internal/admin/conversations/:conversationId/return-to-codex`.
+- Saldo: `POST /internal/admin/deals/:dealId/balance-payment`.
+- Transferências pendentes: `GET /internal/admin/handoffs`.
+
 ## Banco de dados e backups
 
 - Banco único em `data/luminor.db` (WAL: também `-wal`/`-shm`).
@@ -106,12 +119,13 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:4780/internal/automation/pa
 | MCP não inicia | caminho errado do `tsx`/repo | use caminho absoluto no config |
 | `SQLITE_BUSY` | outro processo escrevendo | aguarde; busy_timeout de 5s já configurado |
 | Envio bloqueado | sem consentimento, pausa ou DNC | verifique o lead/conversa antes de insistir |
-| Cobrança indisponível | Asaas não configurado | fase P8; configure as chaves |
+| Chave PIX ausente | `PIX_KEY` não configurada | configure no painel ou no `.env` |
 | Token 401/503 | header ausente ou token não definido | confira `.env` |
 
 ## Limitações atuais (2026-12-22)
 
-Implementado: domínio comercial, persistência SQLite, MCP (30 ferramentas), API base, fila de tarefas.
-Ainda não implementado: gateway WhatsApp, dashboard, Site Factory, adaptadores reais Asaas/Netlify,
-registro de domínios, worker agendador e instalador completo das integrações.
+Implementado: domínio comercial, persistência SQLite, MCP comercial, API base e administrativa,
+fila de tarefas, financeiro PIX manual com transferência para atendimento humano.
+Ainda não implementado: gateway WhatsApp, dashboard React, Site Factory, adaptador Netlify,
+registro real de domínios, worker agendador e instalador completo das integrações.
 Consulte `PROJECT_STATUS.md` e `MASTER_DEVELOPMENT_PLAN.md`.

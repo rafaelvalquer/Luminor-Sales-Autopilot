@@ -1,39 +1,49 @@
 import { systemClock, type Clock } from "../core/clock.js";
 import type { Db } from "../db/client.js";
-import type { PaymentGateway } from "../integrations/payments/gateway.js";
-import { NotConfiguredPaymentGateway } from "../integrations/payments/not-configured-gateway.js";
 import { createCampaignService } from "./campaigns.js";
 import { createContext } from "./context.js";
 import { createConversationService } from "./conversations.js";
 import { createDealService } from "./deals.js";
+import { createDomainService } from "./domains.js";
+import { createHandoffService } from "./handoffs.js";
 import { createLeadService } from "./leads.js";
 import { createPaymentService } from "./payments.js";
-import { createSettingsService } from "./settings.js";
+import { createSettingsService, type PixKeyType } from "./settings.js";
 import { createTaskService } from "./tasks.js";
 
 export interface CreateServicesOptions {
   db: Db;
   clock?: Clock;
-  paymentGateway?: PaymentGateway;
   automationPausedByDefault?: boolean;
+  pixKeyType?: PixKeyType;
+  pixKey?: string;
 }
 
-/** Container único de serviços usado por MCP, API e workers. */
+/**
+ * Container único de serviços usado por MCP, API e workers.
+ * `payments.admin*` são ações administrativas: NUNCA registrar no MCP.
+ */
 export function createServices(options: CreateServicesOptions) {
   const ctx = createContext(options.db, options.clock ?? systemClock);
   const tasks = createTaskService(ctx);
+  const conversations = createConversationService(ctx, { tasks });
+  const settings = createSettingsService(ctx, {
+    automationPaused: options.automationPausedByDefault ?? false,
+    pixKeyType: options.pixKeyType ?? "PHONE",
+    ...(options.pixKey ? { pixKey: options.pixKey } : {}),
+  });
+  const handoffs = createHandoffService(ctx, { conversations });
   return {
     ctx,
     tasks,
     campaigns: createCampaignService(ctx),
     leads: createLeadService(ctx),
-    conversations: createConversationService(ctx, { tasks }),
+    conversations,
     deals: createDealService(ctx),
-    payments: createPaymentService(ctx, {
-      gateway: options.paymentGateway ?? new NotConfiguredPaymentGateway(),
-      tasks,
-    }),
-    settings: createSettingsService(ctx, { automationPaused: options.automationPausedByDefault ?? false }),
+    handoffs,
+    payments: createPaymentService(ctx, { tasks, handoffs, settings }),
+    domains: createDomainService(ctx),
+    settings,
   };
 }
 

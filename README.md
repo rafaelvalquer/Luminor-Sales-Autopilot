@@ -10,7 +10,7 @@ comerciais rígidas.
 - Expõe ferramentas MCP para o Codex pesquisar, negociar, vender e entregar sites.
 - Continua recebendo mensagens e registrando tarefas quando o Codex está fechado (gateway).
 - Impõe regras comerciais: R$ 297,00 no primeiro ano, entrada + saldo de R$ 148,50, renovação de
-  R$ 99,00, sem descontos, publicação definitiva só após quitação confirmada pelo gateway.
+  R$ 99,00, sem descontos, publicação definitiva só após quitação confirmada manualmente pelo Rafael.
 
 ## Stack
 
@@ -36,7 +36,7 @@ Instalação automatizada: `powershell -ExecutionPolicy Bypass -File .\scripts\i
 
 Fases **P0–P3 concluídas** e **P4 iniciada**. O que existe é código real e testado: domínio
 comercial, 14 tabelas, fila de tarefas, 30 ferramentas MCP, API base com pausa geral.
-Ainda pendentes: gateway WhatsApp, dashboard, Site Factory, adaptadores Asaas/Netlify e domínios.
+Ainda pendentes: gateway WhatsApp, dashboard, Site Factory, adaptador Netlify e registro real de domínios.
 
 Detalhes e bloqueios externos em `PROJECT_STATUS.md` e `MASTER_DEVELOPMENT_PLAN.md`.
 

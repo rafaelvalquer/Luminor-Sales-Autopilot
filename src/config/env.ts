@@ -1,8 +1,9 @@
 import { z } from "zod";
+import { assertOfficialPricing } from "../domain/business-rules.js";
 
 /**
  * Configuração validada com Zod (fail-fast).
- * Segredos são opcionais nas fases iniciais e exigidos somente quando a integração for usada.
+ * A chave PIX real NUNCA é versionada: vem do .env local ou do painel administrativo.
  */
 
 const EnvSchema = z.object({
@@ -18,9 +19,15 @@ const EnvSchema = z.object({
     .enum(["true", "false"])
     .default("false")
     .transform((value) => value === "true"),
-  ASAAS_API_KEY: z.string().optional(),
-  ASAAS_BASE_URL: z.string().url().default("https://api.asaas.com/v3"),
-  ASAAS_WEBHOOK_SECRET: z.string().optional(),
+
+  // Pagamento via PIX direto para a conta do Rafael (sem gateway externo).
+  PIX_KEY_TYPE: z.enum(["PHONE", "EMAIL", "CPF", "CNPJ", "RANDOM"]).default("PHONE"),
+  PIX_KEY: z.string().min(3).optional(),
+  SITE_PRICE_CENTS: z.coerce.number().int().positive().default(29_700),
+  INITIAL_PAYMENT_CENTS: z.coerce.number().int().positive().default(14_850),
+  FINAL_PAYMENT_CENTS: z.coerce.number().int().positive().default(14_850),
+  ANNUAL_RENEWAL_CENTS: z.coerce.number().int().positive().default(9_900),
+
   NETLIFY_AUTH_TOKEN: z.string().optional(),
   WHATSAPP_SESSION_PATH: z.string().default("data/whatsapp-session"),
 });
@@ -35,5 +42,14 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
       .join("; ");
     throw new Error(`Configuração de ambiente inválida: ${issues}`);
   }
+
+  // Os valores configurados não podem divergir da tabela oficial de preços.
+  assertOfficialPricing({
+    sitePriceCents: parsed.data.SITE_PRICE_CENTS,
+    initialPaymentCents: parsed.data.INITIAL_PAYMENT_CENTS,
+    finalPaymentCents: parsed.data.FINAL_PAYMENT_CENTS,
+    annualRenewalCents: parsed.data.ANNUAL_RENEWAL_CENTS,
+  });
+
   return parsed.data;
 }

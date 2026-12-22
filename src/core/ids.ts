@@ -26,4 +26,5 @@ export const ID_PREFIX = {
   task: "task",
   audit: "audit",
   event: "evt",
+  handoff: "handoff",
 } as const;

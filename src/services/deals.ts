@@ -30,6 +30,8 @@ export interface DealListFilter {
 export interface TransitionDealOptions {
   reason?: string;
   requireDomain?: boolean;
+  /** Quem executa a transição: codex (padrão) ou human/admin. */
+  actor?: string;
 }
 
 export function createDealService(ctx: ServiceContext) {
@@ -41,11 +43,11 @@ export function createDealService(ctx: ServiceContext) {
 
   function confirmedPaidCents(dealId: string): number {
     const rows = ctx.db
-      .select({ amount: payments.amountCents })
+      .select({ amount: payments.amountCents, confirmed: payments.confirmedAmountCents })
       .from(payments)
       .where(and(eq(payments.dealId, dealId), eq(payments.status, "confirmed")))
       .all();
-    return rows.reduce((total, row) => total + row.amount, 0);
+    return rows.reduce((total, row) => total + (row.confirmed ?? row.amount), 0);
   }
 
   function domainStateFor(leadId: string): { domainConfigured: boolean; httpsValid: boolean } {
@@ -116,7 +118,7 @@ export function createDealService(ctx: ServiceContext) {
       return get(dealId);
     },
 
-    setClientApproval(dealId: string, approved: boolean): DealRow {
+    setClientApproval(dealId: string, approved: boolean, actor = "codex"): DealRow {
       const deal = get(dealId);
       if (!["client_review", "in_production"].includes(deal.stage)) {
         throw new BusinessRuleError("Aprovação do cliente só é registrada durante revisão/produção.", { stage: deal.stage });
@@ -126,7 +128,7 @@ export function createDealService(ctx: ServiceContext) {
         .set({ clientApprovedAt: approved ? ctx.clock() : null, updatedAt: ctx.clock() })
         .where(eq(deals.id, dealId))
         .run();
-      recordAudit(ctx, { actor: "codex", action: approved ? "deal.client_approved" : "deal.client_approval_revoked", entityType: "deal", entityId: dealId });
+      recordAudit(ctx, { actor, action: approved ? "deal.client_approved" : "deal.client_approval_revoked", entityType: "deal", entityId: dealId });
       return get(dealId);
     },
 
@@ -183,7 +185,7 @@ export function createDealService(ctx: ServiceContext) {
         .run();
 
       recordAudit(ctx, {
-        actor: "codex",
+        actor: options.actor ?? "codex",
         action: "deal.stage_changed",
         entityType: "deal",
         entityId: dealId,

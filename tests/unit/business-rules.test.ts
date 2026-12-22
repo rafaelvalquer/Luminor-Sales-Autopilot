@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   assertNoDiscount,
+  assertOfficialPricing,
   assertSupportedAmount,
   canPublishDefinitively,
   getBusinessRulesSnapshot,
@@ -73,6 +74,19 @@ describe("regras comerciais definitivas", () => {
     const snapshot = getBusinessRulesSnapshot();
     expect(snapshot.product.firstYearCents).toBe(29_700);
     expect(snapshot.rules.join(" ")).toMatch(/desconto/i);
-    expect(snapshot.rules.join(" ")).toMatch(/gateway/i);
+    expect(snapshot.rules.join(" ")).toMatch(/Rafael/);
+  });
+
+  it("recusa configuração de preços divergente da tabela oficial", () => {
+    const official = {
+      sitePriceCents: 29_700,
+      initialPaymentCents: 14_850,
+      finalPaymentCents: 14_850,
+      annualRenewalCents: 9_900,
+    };
+    expect(() => assertOfficialPricing(official)).not.toThrow();
+    expect(() => assertOfficialPricing({ ...official, sitePriceCents: 29_000 })).toThrow(/diverge/);
+    expect(() => assertOfficialPricing({ ...official, initialPaymentCents: 10_000, finalPaymentCents: 19_700 })).toThrow();
+    expect(() => assertOfficialPricing({ ...official, annualRenewalCents: 8_900 })).toThrow();
   });
 });

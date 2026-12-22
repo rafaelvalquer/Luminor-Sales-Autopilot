@@ -7,6 +7,7 @@ import type { Services } from "../../services/app.js";
 import { runTool } from "../result.js";
 
 const modalitySchema = z.enum(["full", "deposit_balance"]);
+const paymentKindSchema = z.enum(["full", "deposit", "balance"]);
 
 export function registerOpsTools(server: McpServer, services: Services): void {
   server.registerTool(
@@ -82,11 +83,15 @@ export function registerOpsTools(server: McpServer, services: Services): void {
   server.registerTool(
     "deal_get",
     {
-      description: "Detalhe de um negócio.",
+      description: "Detalhe de um negócio, incluindo pagamentos confirmados e pendentes.",
       inputSchema: { dealId: z.string().min(1) },
       annotations: { readOnlyHint: true },
     },
-    async ({ dealId }) => runTool(() => services.deals.get(dealId)),
+    async ({ dealId }) =>
+      runTool(() => ({
+        deal: services.deals.get(dealId),
+        financial: services.payments.status({ dealId }),
+      })),
   );
 
   server.registerTool(
@@ -135,53 +140,130 @@ export function registerOpsTools(server: McpServer, services: Services): void {
       description: "Registra (ou revoga) a aprovação do cliente pelo site durante revisão/produção.",
       inputSchema: { dealId: z.string().min(1), approved: z.boolean() },
     },
-    async ({ dealId, approved }) =>
-      runTool(() => services.deals.setClientApproval(dealId, approved)),
+    async ({ dealId, approved }) => runTool(() => services.deals.setClientApproval(dealId, approved)),
   );
 
   server.registerTool(
-    "payment_create_charge",
+    "payment_conditions_get",
     {
       description:
-        "Cria cobrança no gateway financeiro para o negócio (integral, entrada ou saldo). Idempotente por negócio/tipo. Sem gateway configurado, retorna erro claro.",
-      inputSchema: {
-        dealId: z.string().min(1),
-        kind: z.enum(["full", "deposit", "balance"]),
-        billingType: z.enum(["PIX", "BOLETO", "CREDIT_CARD"]).optional(),
-      },
-    },
-    async (args) => runTool(() => services.payments.createCharge(args)),
-  );
-
-  server.registerTool(
-    "payment_sync_status",
-    {
-      description:
-        "Consulta autenticada do gateway e, se pago, confirma o pagamento pelo mesmo caminho seguro do webhook. Nunca confirma por mensagem/comprovante.",
-      inputSchema: { paymentId: z.string().min(1) },
-    },
-    async ({ paymentId }) => runTool(() => services.payments.syncStatus(paymentId)),
-  );
-
-  server.registerTool(
-    "payment_list",
-    {
-      description: "Lista cobranças por negócio, lead ou status.",
-      inputSchema: {
-        dealId: z.string().optional(),
-        leadId: z.string().optional(),
-        status: z.enum(["pending", "confirmed", "refunded", "cancelled"]).optional(),
-        limit: z.number().int().min(1).max(200).optional(),
-      },
+        "Condições de pagamento: preços oficiais em centavos, modalidades, renovação e chave PIX configurada localmente. Consulte antes de falar de valores.",
+      inputSchema: {},
       annotations: { readOnlyHint: true },
     },
-    async (args) => runTool(() => services.payments.list(args)),
+    async () => runTool(() => services.payments.conditions()),
+  );
+
+  server.registerTool(
+    "payment_prepare_pix_message",
+    {
+      description:
+        "Monta a mensagem de PIX (chave, valor, modalidade e aviso de confirmação manual). Não altera estado nem registra envio.",
+      inputSchema: { dealId: z.string().min(1), kind: paymentKindSchema.optional() },
+      annotations: { readOnlyHint: true },
+    },
+    async (args) => runTool(() => services.payments.preparePixMessage(args)),
+  );
+
+  server.registerTool(
+    "payment_instructions_sent",
+    {
+      description:
+        "Registra que as instruções de PIX foram enviadas ao cliente e cria a cobrança esperada (status pending). Não confirma pagamento.",
+      inputSchema: { dealId: z.string().min(1), kind: paymentKindSchema.optional() },
+    },
+    async (args) => runTool(() => services.payments.registerInstructionsSent(args)),
+  );
+
+  server.registerTool(
+    "payment_report_received",
+    {
+      description:
+        "Registra que o cliente INFORMOU pagamento (texto/comprovante). Muda o pagamento para reported, cria tarefa de confirmação manual, pausa respostas automáticas e transfere a conversa para o Rafael. NUNCA confirma recebimento.",
+      inputSchema: {
+        dealId: z.string().min(1),
+        conversationId: z.string().optional(),
+        amountCents: z.number().int().positive().optional(),
+        note: z.string().max(2_000).optional(),
+        proofPath: z.string().max(1_000).optional(),
+        requestedChanges: z.array(z.string().max(300)).max(20).optional(),
+      },
+    },
+    async (args) => runTool(() => services.payments.reportReceived(args)),
+  );
+
+  server.registerTool(
+    "payment_status_get",
+    {
+      description:
+        "Status financeiro de um negócio/lead: total, confirmado, informado pelo cliente e saldo restante. Confirmação é exclusiva do administrador.",
+      inputSchema: { dealId: z.string().optional(), leadId: z.string().optional() },
+      annotations: { readOnlyHint: true },
+    },
+    async (args) => runTool(() => services.payments.status(args)),
+  );
+
+  server.registerTool(
+    "balance_due_get",
+    {
+      description: "Consulta o saldo restante de um negócio em centavos.",
+      inputSchema: { dealId: z.string().min(1) },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ dealId }) => runTool(() => services.payments.balanceDue(dealId)),
+  );
+
+  server.registerTool(
+    "sales_awaiting_confirmation_list",
+    {
+      description: "Lista vendas com pagamento informado pelo cliente aguardando confirmação manual do Rafael.",
+      inputSchema: {},
+      annotations: { readOnlyHint: true },
+    },
+    async () => runTool(() => services.payments.listAwaitingConfirmation()),
+  );
+
+  server.registerTool(
+    "handoff_to_human",
+    {
+      description:
+        "Transfere a conversa para o Rafael e pausa respostas automáticas. Use quando o cliente pedir humano, houver disputa ou o caso exigir decisão humana.",
+      inputSchema: {
+        conversationId: z.string().min(1),
+        dealId: z.string().optional(),
+        reason: z.string().min(3).max(500),
+        requestedChanges: z.array(z.string().max(300)).max(20).optional(),
+      },
+    },
+    async ({ conversationId, dealId, reason, requestedChanges }) =>
+      runTool(() => {
+        const conversation = services.conversations.getConversation(conversationId);
+        return services.handoffs.create({
+          conversationId,
+          dealId,
+          leadId: conversation.leadId,
+          kind: "manual_request",
+          reason,
+          requestedChanges,
+        });
+      }),
+  );
+
+  server.registerTool(
+    "handoff_summary_generate",
+    {
+      description:
+        "Gera o resumo de transferência da venda: empresa, responsável, telefone, segmento, cidade, demonstração, histórico, valor, modalidade, valor informado, comprovante, alterações, pendências e próximas ações.",
+      inputSchema: { conversationId: z.string().optional(), dealId: z.string().optional() },
+      annotations: { readOnlyHint: true },
+    },
+    async (args) => runTool(() => services.handoffs.generateSummary(args)),
   );
 
   server.registerTool(
     "audit_list",
     {
-      description: "Consulta a trilha de auditoria (ações do Codex, gateway, sistema e humano).",
+      description: "Consulta a trilha de auditoria (ações do Codex, administrador, sistema e gateway WhatsApp).",
       inputSchema: {
         entityType: z.string().max(60).optional(),
         entityId: z.string().max(120).optional(),
