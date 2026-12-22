@@ -34,6 +34,7 @@ CREATE TABLE `conversations` (
 	`last_message_at` integer,
 	`unread_count` integer DEFAULT 0 NOT NULL,
 	`assigned_to` text DEFAULT 'codex' NOT NULL,
+	`external_chat_id` text,
 	`handoff_at` integer,
 	`handoff_reason` text,
 	`created_at` integer NOT NULL,

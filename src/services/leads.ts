@@ -128,6 +128,19 @@ export function createLeadService(
   return {
     get,
 
+    /** Busca por telefone/WhatsApp normalizado (usado na ingestão do WhatsApp). */
+    findByPhone(phone: string): LeadRow | null {
+      const normalized = normalizePhoneE164BR(phone);
+      if (!normalized) return null;
+      return (
+        ctx.db
+          .select()
+          .from(leads)
+          .where(or(eq(leads.phoneE164, normalized), eq(leads.whatsappId, normalized)))
+          .get() ?? null
+      );
+    },
+
     upsert(input: UpsertLeadInput): LeadRow {
       if (!input.companyName?.trim()) throw new ValidationError("companyName é obrigatório");
       if (!input.source?.trim()) throw new ValidationError("source é obrigatório");

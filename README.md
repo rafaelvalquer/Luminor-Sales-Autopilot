@@ -15,8 +15,8 @@ comerciais rígidas.
 ## Stack
 
 Node.js LTS + TypeScript, Fastify, MCP TypeScript SDK, SQLite (WAL) + Drizzle ORM, Zod, Pino,
-Vitest. Astro/Tailwind (Site Factory), React/Vite (dashboard) e whatsapp-web.js entram nas fases
-seguintes.
+WhatsApp via whatsapp-web.js, Vitest. Astro/Tailwind (Site Factory) e React/Vite (dashboard)
+entram nas fases seguintes.
 
 ## Início rápido
 
@@ -36,7 +36,7 @@ Instalação automatizada: `powershell -ExecutionPolicy Bypass -File .\scripts\i
 
 Fases **P0–P3 concluídas** e **P4 iniciada**. O que existe é código real e testado: domínio
 comercial, 14 tabelas, fila de tarefas, 30 ferramentas MCP, API base com pausa geral.
-Ainda pendentes: gateway WhatsApp, dashboard, Site Factory, adaptador Netlify e registro real de domínios.
+Ainda pendentes: dashboard React, Site Factory, adaptador Netlify e registro real de domínios.
 
 Detalhes e bloqueios externos em `PROJECT_STATUS.md` e `MASTER_DEVELOPMENT_PLAN.md`.
 

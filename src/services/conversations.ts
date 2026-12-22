@@ -24,6 +24,7 @@ export interface IngestInboundInput {
   externalId: string;
   body: string;
   channel?: string;
+  externalChatId?: string;
   mediaType?: string;
   mediaPath?: string;
   receivedAt?: number;
@@ -232,6 +233,7 @@ export function createConversationService(ctx: ServiceContext, deps: { tasks: Ta
             lastMessageAt: now,
             status,
             pauseReason,
+            ...(input.externalChatId ? { externalChatId: input.externalChatId } : {}),
             updatedAt: now,
           })
           .where(eq(conversations.id, conversation.id))
@@ -370,6 +372,21 @@ export function createConversationService(ctx: ServiceContext, deps: { tasks: Ta
         entityType: "message",
         entityId: messageId,
         detail: { error: error.slice(0, 500) },
+      });
+    },
+
+    /** Cancela uma mensagem pendente (bloqueio de envio, handoff, opt-out). */
+    cancelMessage(messageId: string, reason: string): void {
+      const message = getMessage(messageId);
+      if (message.status !== "queued") return;
+      ctx.db.update(messages).set({ status: "cancelled" }).where(eq(messages.id, messageId)).run();
+      deps.tasks.cancelByDedupeKey(`whatsapp.send:${messageId}`, reason);
+      recordAudit(ctx, {
+        actor: "system",
+        action: "message.cancelled",
+        entityType: "message",
+        entityId: messageId,
+        detail: { reason },
       });
     },
 

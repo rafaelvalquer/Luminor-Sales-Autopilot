@@ -2,7 +2,7 @@
 
 **Última atualização:** 2026-12-22 (revisão de escopo: PIX manual, sem gateway externo)
 **Fase atual:** P0–P3 concluídas; P4 parcial; núcleo de P9 (financeiro manual + transferência humana) implementado.
-**Qualidade:** `npm run typecheck` limpo; `npm test` com 13 arquivos e 92 testes passando.
+**Qualidade:** `npm run typecheck` limpo; `npm test` com 14 arquivos e 100 testes passando.
 
 ## Entregue
 
@@ -47,14 +47,21 @@
 - Publicação e entrega definitivas exigem domínio ativo e HTTPS válido.
 - Testes de regressão para cada correção.
 
+### P5 - Gateway WhatsApp (núcleo implementado)
+- Adaptador whatsapp-web.js com QR Code no terminal, sessão persistida (`LocalAuth`), reconexão controlada com backoff, status e envio textual.
+- Ingestão de mensagens inbound no SQLite com Codex fechado: lead criado/atualizado, conversa, histórico, deduplicação e mídias salvas em `data/media` (fora do git).
+- Worker de outbox consumindo `whatsapp.send_message` com revalidação de autorização/DNC/pausa/handoff, heartbeat de tarefa e marcação de enviado/falhou.
+- API operacional: status/start/stop do gateway (`x-operator-token`).
+- Homologação real pendente: sessão QR exige o celular do Rafael e Chromium instalado no Windows.
+
 ## Próximos passos
 
-1. **P5 - Gateway WhatsApp**: whatsapp-web.js, sessão/QR, recebimento com Codex fechado, worker de envio, mídias e comprovantes.
-2. **P6 - Prospecção** e **P7 - Site Factory**.
+1. **P6 - Prospecção real**: porta `ProspectingSource`, fontes autorizadas (ex.: Overpass/OpenStreetMap, Google Places mediante chave), análise de presença digital, evidências e deduplicação.
+2. **P7 - Site Factory**: Astro + Tailwind, Brand Intelligence, 10 famílias de layout, 50+ componentes.
 3. **P8 - Netlify**: deploy preview/staging/produção, rollback, domínio, HTTPS.
-4. **P10 - Domínios**: integração real de registrador e renovação (serviço local já registra domínio/renovação).
-5. **P12 - Dashboard React**: telas de confirmação manual, transferências, CRM e configurações.
-6. **P13 - Worker/agendador** e **P16-P19** (E2E, instalador, homologação).
+4. **P10 - Domínios**: integração real de registrador e renovação.
+5. **P12 - Dashboard React**: telas de confirmação manual, transferências, CRM, WhatsApp e configurações.
+6. **P16-P19**: E2E, instalador, homologação assistida.
 
 ## Bloqueios externos (registrados)
 

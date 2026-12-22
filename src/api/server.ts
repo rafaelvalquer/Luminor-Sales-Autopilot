@@ -5,11 +5,19 @@ import type { Env } from "../config/env.js";
 import type { Services } from "../services/app.js";
 import { createAdminAuthorization } from "../services/admin-authorization.js";
 import { PIX_KEY_TYPES } from "../services/settings.js";
+import type { WhatsAppStatus } from "../integrations/whatsapp/channel.js";
+
+export interface WhatsAppControl {
+  status(): WhatsAppStatus & { workerRunning: boolean };
+  start(): Promise<void>;
+  stop(): Promise<void>;
+}
 
 export interface ApiDeps {
   services: Services;
   env: Env;
   logger: Logger;
+  whatsapp?: WhatsAppControl;
 }
 
 /**
@@ -89,6 +97,40 @@ export async function buildApiServer(deps: ApiDeps) {
   app.post("/internal/automation/resume", { preHandler: requireOperator }, async () =>
     deps.services.settings.setAutomationPaused(false),
   );
+
+  // ---- Gateway WhatsApp (sessão local, independente do Codex) ----
+
+  app.get("/internal/whatsapp/status", { preHandler: requireOperator }, async () =>
+    deps.whatsapp
+      ? deps.whatsapp.status()
+      : {
+          enabled: false,
+          state: "stopped",
+          qr: null,
+          lastError: null,
+          connectedAt: null,
+          updatedAt: Date.now(),
+          workerRunning: false,
+        },
+  );
+
+  app.post("/internal/whatsapp/start", { preHandler: requireOperator }, async (_request, reply) => {
+    if (!deps.whatsapp) {
+      reply.code(409).send({ error: "whatsapp_disabled" });
+      return;
+    }
+    await deps.whatsapp.start();
+    return deps.whatsapp.status();
+  });
+
+  app.post("/internal/whatsapp/stop", { preHandler: requireOperator }, async (_request, reply) => {
+    if (!deps.whatsapp) {
+      reply.code(409).send({ error: "whatsapp_disabled" });
+      return;
+    }
+    await deps.whatsapp.stop();
+    return deps.whatsapp.status();
+  });
 
   // ---- Configuração (PIX editável pelo painel) ----
 

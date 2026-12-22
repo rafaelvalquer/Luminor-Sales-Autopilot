@@ -89,6 +89,20 @@ Rafael (API administrativa / painel)
 O Codex não tem ferramenta de confirmação: `payments.admin*` só é exposto na API local autenticada.
 A chave PIX vem do `.env` local ou do painel (`settings`), nunca do repositório.
 
+## Gateway WhatsApp
+
+```
+WhatsApp Web (Chromium) → whatsapp-web.js → ingestão → leads/conversations/messages (SQLite)
+Codex → message_queue_reply → messages(status queued) + task whatsapp.send_message
+       → worker: revalida autorização/DNC/pausa/handoff → channel.sendText → markMessageSent
+```
+
+- O processo da API mantém a sessão (LocalAuth) e o worker; independente do Codex.
+- Inbound é sanitizado, deduplicado por id externo e mídias ficam em `data/media` (ignorado pelo git).
+- Envios pendentes são cancelados em handoff, pausa, opt-out ou DNC; o worker revalida antes de enviar.
+- Grupos são ignorados. Sem mecanismos de evasão ou disparo em massa.
+- QR/status disponíveis na API operacional; homologação real depende do celular do Rafael.
+
 ## Segurança de conteúdo não confiável
 
 Mensagens recebidas, páginas web e materiais do cliente são tratados como dados:

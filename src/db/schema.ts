@@ -92,6 +92,7 @@ export const conversations = sqliteTable(
     lastMessageAt: integer("last_message_at"),
     unreadCount: integer("unread_count").notNull().default(0),
     assignedTo: text("assigned_to").notNull().default("codex"),
+    externalChatId: text("external_chat_id"),
     handoffAt: integer("handoff_at"),
     handoffReason: text("handoff_reason"),
     ...timestamps(),

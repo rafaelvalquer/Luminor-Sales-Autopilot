@@ -1,7 +1,7 @@
 # TEST_MATRIX.md
 
 **Execução:** `npm test` (Vitest) e `npm run typecheck`.
-**Último resultado:** 13 arquivos, 92 testes, todos passando (2026-12-22).
+**Último resultado:** 14 arquivos, 100 testes, todos passando (2026-12-22).
 
 ## Testes automatizados
 
@@ -20,6 +20,7 @@
 | `tests/integration/payments.test.ts` | Integração | Condições/PIX, instruções idempotentes, pagamento informado → handoff, sem confirmação automática, confirmação/rejeição administrativa autorizada, entrada+saldo, bloqueio sem aprovação, domínio/HTTPS na publicação e entrega | ✅ |
 | `tests/integration/mcp.test.ts` | Integração | Ferramentas expostas, ausência de ferramentas de confirmação/admin, chamadas reais em memória, erro estruturado | ✅ |
 | `tests/integration/api.test.ts` | Integração | Health, autenticação operacional x administrativa, pausa/retomada, configuração PIX, confirmação manual via endpoint admin, assumir/devolver atendimento, 503 sem token | ✅ |
+| `tests/integration/whatsapp.test.ts` | Integração | Ingestão inbound (lead/conversa/histórico), dedupe, grupo ignorado, mídia salva, worker de envio, revalidação, falha com retry e pausa global (canal fake, sem rede) | ✅ |
 
 ## Segurança coberta por teste
 
@@ -38,7 +39,7 @@
 
 | Item | Depende de | Estado |
 | --- | --- | --- |
-| Sessão real do WhatsApp (QR, recebimento, envio, comprovante) | Celular do Rafael + gateway P5 | Pendente |
+| Sessão real do WhatsApp (QR, recebimento, envio, comprovante) | Celular do Rafael + Chromium no Windows | Pendente (código e adaptador prontos) |
 | Recebimento PIX real e conferência bancária | Chave PIX já configurada localmente + operação do Rafael | Pendente de operação real |
 | Deploy real Netlify | Token Netlify | Pendente |
 | Registro de domínio real | Registrador + autorização | Pendente |

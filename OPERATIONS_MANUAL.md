@@ -43,6 +43,10 @@ npm test
 | `PIX_KEY_TYPE` / `PIX_KEY` | chave PIX (painel ou `.env`; nunca versionar) | `PHONE` / vazio |
 | `SITE_PRICE_CENTS` / `INITIAL_PAYMENT_CENTS` / `FINAL_PAYMENT_CENTS` / `ANNUAL_RENEWAL_CENTS` | tabela oficial; valores divergentes impedem iniciar | 29700 / 14850 / 14850 / 9900 |
 | `NETLIFY_AUTH_TOKEN` | hospedagem (fase P8) | vazio |
+| `WHATSAPP_ENABLED` | sobe o gateway WhatsApp junto da API | `false` |
+| `WHATSAPP_CHROMIUM_PATH` | Chrome/Chromium usado pelo puppeteer | vazio |
+| `WHATSAPP_SESSION_PATH` / `WHATSAPP_MEDIA_PATH` | sessão e mídias recebidas (fora do git) | `data/...` |
+| `WHATSAPP_WORKER_INTERVAL_MS` | intervalo do worker de envio | `5000` |
 
 Nunca versione o `.env`. Segredos adicionais entram nas fases das integrações.
 
@@ -98,6 +102,21 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:4780/internal/automation/pa
 - Devolver ao Codex: `POST /internal/admin/conversations/:conversationId/return-to-codex`.
 - Saldo: `POST /internal/admin/deals/:dealId/balance-payment`.
 - Transferências pendentes: `GET /internal/admin/handoffs`.
+
+## WhatsApp (gateway local)
+
+1. Instale o Chrome (ou rode `npx puppeteer browsers install chrome`) e, se necessário, aponte
+   `WHATSAPP_CHROMIUM_PATH`.
+2. Defina `WHATSAPP_ENABLED=true` no `.env` e rode `npm run api`.
+3. O QR Code aparece no terminal. Também pode ser lido por
+   `GET /internal/whatsapp/status` com `x-operator-token`.
+4. Escaneie com o celular do Rafael (WhatsApp → Dispositivos conectados).
+5. A sessão fica em `data/whatsapp-session`; não versionar nem copiar para fora com segurança.
+6. Mensagens recebidas são gravadas mesmo com o Codex fechado. Mídias ficam em `data/media`.
+7. Envio só ocorre com autorização de contato, conversa aberta e sem DNC/pausa/handoff.
+8. Controles: `POST /internal/whatsapp/start` e `/stop` (token operacional).
+
+Reconexão é automática com backoff. Falha de autenticação exige novo QR. Grupos são ignorados.
 
 ## Banco de dados e backups
 

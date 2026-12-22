@@ -2,6 +2,7 @@ import "dotenv/config";
 import { buildApiServer } from "./api/server.js";
 import { loadEnv } from "./config/env.js";
 import { openDatabase } from "./db/client.js";
+import { createWhatsAppRuntime } from "./integrations/whatsapp/runtime.js";
 import { createLogger } from "./logger.js";
 import { createServices } from "./services/app.js";
 
@@ -14,17 +15,23 @@ const services = createServices({
   pixKeyType: env.PIX_KEY_TYPE,
   ...(env.PIX_KEY ? { pixKey: env.PIX_KEY } : {}),
 });
+const whatsapp = env.WHATSAPP_ENABLED ? createWhatsAppRuntime({ services, logger, env }) : undefined;
 
-const app = await buildApiServer({ services, env, logger });
+const app = await buildApiServer({ services, env, logger, ...(whatsapp ? { whatsapp } : {}) });
 await app.listen({ host: env.LUMINOR_API_HOST, port: env.LUMINOR_API_PORT });
 logger.info(
-  { host: env.LUMINOR_API_HOST, port: env.LUMINOR_API_PORT, db: env.LUMINOR_DB_PATH },
+  { host: env.LUMINOR_API_HOST, port: env.LUMINOR_API_PORT, db: env.LUMINOR_DB_PATH, whatsapp: Boolean(whatsapp) },
   "Luminor Sales Autopilot API iniciada",
 );
+
+if (whatsapp) {
+  void whatsapp.start().catch((error: unknown) => logger.error({ err: error }, "Falha ao iniciar o WhatsApp"));
+}
 
 const shutdown = async (signal: string): Promise<void> => {
   logger.info({ signal }, "Encerrando...");
   try {
+    await whatsapp?.stop();
     await app.close();
   } finally {
     handle.close();

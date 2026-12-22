@@ -31,6 +31,13 @@ const EnvSchema = z.object({
 
   NETLIFY_AUTH_TOKEN: z.string().optional(),
   WHATSAPP_SESSION_PATH: z.string().default("data/whatsapp-session"),
+  WHATSAPP_ENABLED: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
+  WHATSAPP_CHROMIUM_PATH: z.string().optional(),
+  WHATSAPP_MEDIA_PATH: z.string().default("data/media"),
+  WHATSAPP_WORKER_INTERVAL_MS: z.coerce.number().int().min(1000).default(5000),
 });
 
 export type Env = z.infer<typeof EnvSchema>;
