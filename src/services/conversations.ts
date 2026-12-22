@@ -298,6 +298,32 @@ export function createConversationService(
           .where(eq(conversations.id, conversation.id))
           .run();
 
+        // Resposta de um contato comercial é consentimento para continuar a conversa.
+        if (
+          !lead.doNotContact &&
+          !optOut &&
+          !lead.contactAuthorized &&
+          (lead.classification === "business" || lead.classification === "existing_client")
+        ) {
+          ctx.db
+            .update(leads)
+            .set({
+              contactAuthorized: true,
+              consentSource: "cliente respondeu/iniciou conversa no WhatsApp",
+              consentAt: lead.consentAt ?? now,
+              updatedAt: now,
+            })
+            .where(eq(leads.id, input.leadId))
+            .run();
+          recordAudit(ctx, {
+            actor: "system",
+            action: "lead.contact_authorized_by_inbound",
+            entityType: "lead",
+            entityId: input.leadId,
+            detail: { conversationId: conversation.id },
+          });
+        }
+
         recordEvent(ctx, {
           type: "message.received",
           entityType: "message",

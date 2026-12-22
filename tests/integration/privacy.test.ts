@@ -93,4 +93,37 @@ describe("proteção de conversas pessoais", () => {
       ctx.services.conversations.getContext({ conversationId: conversation.id }),
     ).toThrow(/negado/);
   });
+
+  it("resposta inbound de lead comercial registra consentimento da conversa", () => {
+    const lead = ctx.services.leads.upsert({
+      companyName: "Cliente Comercial",
+      phone: "11977770000",
+      source: "manual",
+      classification: "business",
+    });
+    expect(lead.contactAuthorized).toBe(false);
+    ctx.services.conversations.ingestInbound({
+      leadId: lead.id,
+      externalId: "wamid.reply",
+      body: "Oi, tenho interesse",
+    });
+    const updated = ctx.services.leads.get(lead.id);
+    expect(updated.contactAuthorized).toBe(true);
+    expect(updated.consentSource).toMatch(/WhatsApp/);
+  });
+
+  it("não registra consentimento para contato pessoal", () => {
+    const lead = ctx.services.leads.upsert({
+      companyName: "Contato Pessoal",
+      phone: "11966660000",
+      source: "manual",
+      classification: "personal",
+    });
+    ctx.services.conversations.ingestInbound({
+      leadId: lead.id,
+      externalId: "wamid.personal2",
+      body: "Oi",
+    });
+    expect(ctx.services.leads.get(lead.id).contactAuthorized).toBe(false);
+  });
 });
