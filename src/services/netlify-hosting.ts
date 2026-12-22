@@ -100,7 +100,8 @@ export function createNetlifyHostingService(ctx: ServiceContext, deps: NetlifyHo
       });
       const updated = deps.siteFactory.updateDeployment(siteId, {
         deployStatus: "demo_published",
-        previewUrl: deploy.deployUrl || hosted.url,
+        // A URL do site é estável; a URL por deploy pode ter rótulo DNS inválido quando longa.
+        previewUrl: hosted.url,
       });
       recordAudit(ctx, {
         actor: "codex",
@@ -125,7 +126,7 @@ export function createNetlifyHostingService(ctx: ServiceContext, deps: NetlifyHo
       });
       const updated = deps.siteFactory.updateDeployment(siteId, {
         deployStatus: "staging_published",
-        stagingUrl: deploy.deployUrl || hosted.url,
+        stagingUrl: hosted.url,
       });
       recordAudit(ctx, {
         actor: "codex",

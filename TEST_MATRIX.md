@@ -53,7 +53,7 @@
 | Consulta real Overpass/Google Places | Rede e chave Google (opcional) | Pendente (adaptadores prontos e testados com HTTP injetado) |
 | Sessão real do WhatsApp (QR, recebimento, envio, comprovante) | Celular do Rafael + Chromium no Windows | Pendente (código e adaptador prontos) |
 | Recebimento PIX real e conferência bancária | Chave PIX já configurada localmente + operação do Rafael | Pendente de operação real |
-| Deploy real Netlify | Token Netlify | Pendente |
+| Deploy real Netlify (demo) | Token Netlify | ✅ Homologado em 2026-12-22: `https://luminor-homolog-site-barbearia-exemplo-77d460.netlify.app` — HTTP 200, noindex, ambiente demo; produção recusada para artefato demo. Token deve ser rotacionado (exposto em conversa). |
 | Registro de domínio real | Registrador + autorização | Pendente |
 | Ciclo E2E completo (P18) | Todos acima + autorização de produção | Pendente |
 | Lighthouse/Playwright do site gerado | Site Factory (P7) | Pendente |

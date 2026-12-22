@@ -100,8 +100,12 @@
 - Serviço com idempotência local: reutiliza o projeto Netlify do site; demonstração noindex; produção bloqueada sem quitação confirmada + domínio ativo + HTTPS.
 - Ferramentas MCP: `netlify_account_overview`, `site_publish_demo`, `site_publish_production`, `site_deploy_status`, `site_rollback`, `site_set_domain`, `site_validate_https`.
 - Script `npm run netlify:login` para conectar a conta sem expor o token no chat.
-- Bloqueio externo: `NETLIFY_AUTH_TOKEN` ainda não configurado nesta máquina; homologação real de deploy pendente.
-
+- Homologação real (2026-12-22): demonstração publicada em
+  `https://luminor-homolog-site-barbearia-exemplo-77d460.netlify.app` com HTTP 200, `noindex` e
+  marcador de ambiente demo. A publicação de produção foi recusada para o artefato demo mesmo com
+  negócio pago e domínio ativo. Evidência em `TEST_MATRIX.md`.
+- O token usado na homologação foi exposto em conversa: deve ser revogado e substituído via
+  `npm run netlify:login` antes da operação real.
 ## Próximos passos
 
 1. **P15 - Biblioteca visual**: ampliar de 10 famílias/12 componentes para 50+ componentes e variações, com testes de responsividade.

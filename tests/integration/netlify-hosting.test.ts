@@ -166,7 +166,7 @@ describe("hospedagem Netlify (integração com provedor fake)", () => {
     const first = await ctx.services.netlify.publishDemo(site.id);
     expect(first.site.netlifySiteId).toBe("nf_1");
     expect(first.site.deployStatus).toBe("demo_published");
-    expect(first.site.previewUrl).toContain("netlify.app");
+    expect(first.site.previewUrl).toBe(first.hosted.url);
     expect(hosting.deployedDirectories).toHaveLength(1);
 
     const second = await ctx.services.netlify.publishDemo(site.id);
