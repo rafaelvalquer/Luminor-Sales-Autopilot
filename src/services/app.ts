@@ -16,6 +16,7 @@ import { createSettingsService, type PixKeyType } from "./settings.js";
 import { createSiteFactoryService, type BuildCommandRunner, type SiteFactoryConfig } from "./site-factory.js";
 import { createTaskService } from "./tasks.js";
 import { createNetlifyHostingService } from "./netlify-hosting.js";
+import { createOverviewService } from "./overview.js";
 import { createOverpassProspectingSource } from "../integrations/prospecting/overpass-source.js";
 import { createWebsiteAnalyzer } from "../integrations/prospecting/website-analyzer.js";
 import type { ProspectingSource } from "../integrations/prospecting/source.js";
@@ -94,6 +95,7 @@ export function createServices(options: CreateServicesOptions) {
     brand,
     siteFactory,
     netlify,
+    overview: createOverviewService(ctx),
     settings,
   };
 }

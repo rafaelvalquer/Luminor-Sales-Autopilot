@@ -19,6 +19,7 @@
 param(
   [switch]$SkipInstall,
   [switch]$SkipSiteFactory,
+  [switch]$SkipDashboard,
   [switch]$SkipTests,
   [switch]$SkipChromium
 )
@@ -51,6 +52,19 @@ if (-not $SkipSiteFactory) {
   try {
     if (Test-Path "package-lock.json") { npm ci --no-audit --no-fund } else { npm install --no-audit --no-fund }
     if ($LASTEXITCODE -ne 0) { throw "Falha ao instalar dependencias da Site Factory." }
+  } finally {
+    Pop-Location
+  }
+}
+
+if (-not $SkipDashboard) {
+  Write-Host "Instalando e compilando o dashboard..."
+  Push-Location "dashboard"
+  try {
+    if (Test-Path "package-lock.json") { npm ci --no-audit --no-fund } else { npm install --no-audit --no-fund }
+    if ($LASTEXITCODE -ne 0) { throw "Falha ao instalar dependencias do dashboard." }
+    npm run build
+    if ($LASTEXITCODE -ne 0) { throw "Falha ao compilar o dashboard." }
   } finally {
     Pop-Location
   }

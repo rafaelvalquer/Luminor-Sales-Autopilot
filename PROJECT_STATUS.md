@@ -2,7 +2,7 @@
 
 **Última atualização:** 2026-12-22 (revisão de escopo: PIX manual, sem gateway externo)
 **Fase atual:** P0–P3 concluídas; P4 parcial; P5 (núcleo) e P6 concluídas; núcleo de P9 implementado; P7/P15 em progresso (Brand Intelligence e Site Factory funcionais).
-**Qualidade:** `npm run typecheck` limpo; `npm test` com 26 arquivos e 185 testes passando.
+**Qualidade:** `npm run typecheck` limpo; `npm test` com 26 arquivos e 189 testes passando; dashboard compila com `npm run build` em `dashboard/`.
 
 ## Entregue
 
@@ -120,6 +120,14 @@
   negócio pago e domínio ativo. Evidência em `TEST_MATRIX.md`.
 - O token usado na homologação foi exposto em conversa: deve ser revogado e substituído via
   `npm run netlify:login` antes da operação real.
+
+### P12 - Dashboard administrativo (implementado)
+- Painel React + Vite + Tailwind em `dashboard/`, com autenticação por tokens operacional/administrativo em `sessionStorage`.
+- Telas: visão geral, campanhas, leads/CRM, conversas WhatsApp (status + QR + classificação/bloqueio), sites e referências com screenshots, financeiro/transferências, configurações/diagnóstico/backups/logs.
+- APIs administrativas reais no Fastify: overview, leads, campanhas, sites, renovações, contexto administrativo, auditoria, diagnóstico e manutenção.
+- Indicadores calculados diretamente do SQLite (sem dados fictícios).
+- Página local `/connect/whatsapp` com QR auto-atualizável, protegida por token efêmero (não usa o token operacional).
+- O dashboard é servido pela própria API quando compilado (`dashboard/dist`); em desenvolvimento usa Vite com proxy.
 ## Próximos passos
 
 1. **P15 - Biblioteca visual**: ampliar de 10 famílias/12 componentes para 50+ componentes e variações, com testes de responsividade.

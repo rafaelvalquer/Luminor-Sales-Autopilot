@@ -142,6 +142,22 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:4780/internal/automation/pa
 6. Custos/consumo detalhados não são expostos pela API pública: use o dashboard do Netlify.
 7. O deploy usa manifesto SHA-1 e envia apenas os arquivos solicitados pelo Netlify.
 
+## Dashboard (painel administrativo)
+
+```powershell
+cd dashboard
+npm install
+npm run dev      # desenvolvimento em http://localhost:5173 (proxy para a API 4780)
+npm run build    # gera dashboard/dist servido pela API em http://127.0.0.1:4780
+```
+
+- Login com os tokens `LUMINOR_OPERATOR_TOKEN` e `LUMINOR_ADMIN_TOKEN` do `.env` (guardados só na sessão do navegador).
+- Telas: visão geral, campanhas, leads, conversas, sites, financeiro/transferências e configurações.
+- O painel é complementar: o Codex opera pelo chat e pelas ferramentas MCP.
+- Página de conexão do WhatsApp: o Codex gera um link temporário via `POST /internal/whatsapp/connect-page`
+  (`http://127.0.0.1:4780/connect/whatsapp?token=...`), com QR auto-atualizável.
+- A API exige os tokens separados; nenhum segredo é exibido nas telas.
+
 ## Site Factory
 
 Pré-requisito (uma vez):

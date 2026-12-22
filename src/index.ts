@@ -5,6 +5,7 @@ import { openDatabase } from "./db/client.js";
 import { createDefaultProspectingSources } from "./integrations/prospecting/defaults.js";
 import { createWhatsAppRuntime } from "./integrations/whatsapp/runtime.js";
 import { createLogger } from "./logger.js";
+import { createMaintenanceService } from "./services/maintenance.js";
 import { createServices } from "./services/app.js";
 
 const env = loadEnv();
@@ -22,8 +23,13 @@ const services = createServices({
   netlify: { token: env.NETLIFY_AUTH_TOKEN },
 });
 const whatsapp = env.WHATSAPP_ENABLED ? createWhatsAppRuntime({ services, logger, env }) : undefined;
+const maintenance = createMaintenanceService({
+  sqlite: handle.sqlite,
+  backupsDir: "backups",
+  clock: () => Date.now(),
+});
 
-const app = await buildApiServer({ services, env, logger, ...(whatsapp ? { whatsapp } : {}) });
+const app = await buildApiServer({ services, env, logger, maintenance, ...(whatsapp ? { whatsapp } : {}) });
 await app.listen({ host: env.LUMINOR_API_HOST, port: env.LUMINOR_API_PORT });
 logger.info(
   { host: env.LUMINOR_API_HOST, port: env.LUMINOR_API_PORT, db: env.LUMINOR_DB_PATH, whatsapp: Boolean(whatsapp) },

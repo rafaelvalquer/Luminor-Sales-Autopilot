@@ -1,7 +1,7 @@
 # TEST_MATRIX.md
 
 **Execução:** `npm test` (Vitest) e `npm run typecheck`.
-**Último resultado:** 26 arquivos, 185 testes, todos passando (2026-12-22).
+**Último resultado:** 26 arquivos, 189 testes, todos passando (2026-12-22).
 
 ## Testes automatizados
 

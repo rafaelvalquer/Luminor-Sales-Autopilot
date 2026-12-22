@@ -75,7 +75,7 @@ src/
   mcp/             servidor MCP (stdio) e registro das ferramentas
   api/             Fastify local (gateway WhatsApp, dashboard, operação)
 tests/             Vitest: unit, integração, contrato, segurança
-dashboard/         painel React + Vite (fase futura)
+dashboard/         painel React + Vite (implementado)
 site-factory/      Astro + Tailwind (Site Factory compartilhada, núcleo implementado)
 scripts/           automação PowerShell
 drizzle/           migrações SQL geradas pelo drizzle-kit
@@ -96,6 +96,7 @@ npm run site:references # gera os 10 sites de referência (Astro)
 npm run site:screenshots# screenshots + overflow 360/768/1440
 npm run site:lighthouse # auditoria Lighthouse dos sites de referência
 cd site-factory; npm install   # dependências da fábrica de sites (uma vez)
+cd dashboard; npm install && npm run dev   # painel administrativo (dev)
 ```
 
 O Codex se conecta ao MCP com:

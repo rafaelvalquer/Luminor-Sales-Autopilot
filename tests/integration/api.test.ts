@@ -1,7 +1,11 @@
 import pino from "pino";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildApiServer } from "../../src/api/server.js";
 import { loadEnv } from "../../src/config/env.js";
+import { createMaintenanceService } from "../../src/services/maintenance.js";
 import { createTestServices, type TestServices } from "../helpers/test-services.js";
 
 const OPERATOR_TOKEN = "test-operator-token-123";
@@ -197,5 +201,127 @@ describe("API local (Fastify inject)", () => {
     });
     expect(blocked.statusCode).toBe(200);
     expect(blocked.json().codexAccessBlocked).toBe(true);
+  });
+
+  it("expõe agregações reais do dashboard", async () => {
+    const lead = ctx.services.leads.upsert({ companyName: "Empresa Painel", phone: "11912345678", source: "teste" });
+
+    const overview = await app.inject({ method: "GET", url: "/internal/admin/overview", headers: adminHeaders });
+    expect(overview.statusCode).toBe(200);
+    expect(overview.json().totalLeads).toBe(1);
+
+    const leads = await app.inject({ method: "GET", url: "/internal/admin/leads?search=Painel", headers: adminHeaders });
+    expect(leads.json()[0].id).toBe(lead.id);
+
+    const diagnostics = await app.inject({ method: "GET", url: "/internal/admin/diagnostics", headers: adminHeaders });
+    expect(diagnostics.json().configured.adminToken).toBe(true);
+    expect(diagnostics.json().env.LUMINOR_DB_PATH).toBeTruthy();
+  });
+
+  it("permite ao administrador ver conversa pessoal sem liberá-la ao Codex", async () => {
+    const lead = ctx.services.leads.upsert({
+      companyName: "Contato Pessoal",
+      phone: "11955550000",
+      source: "whatsapp_inbound",
+      classification: "personal",
+    });
+    const conversation = ctx.services.conversations.ensureConversation(lead.id);
+    ctx.services.conversations.ingestInbound({ leadId: lead.id, externalId: "wamid.personal", body: "Mensagem pessoal" });
+
+    expect(() => ctx.services.conversations.getContext({ conversationId: conversation.id })).toThrow(/negado/);
+
+    const response = await app.inject({
+      method: "GET",
+      url: `/internal/admin/conversations/${conversation.id}/context`,
+      headers: adminHeaders,
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json().messages[0].body).toBe("Mensagem pessoal");
+
+    const denied = await app.inject({
+      method: "GET",
+      url: `/internal/admin/conversations/${conversation.id}/context`,
+      headers: operatorHeaders,
+    });
+    expect(denied.statusCode).toBe(401);
+  });
+
+  it("expõe página local de conexão do WhatsApp com token efêmero", async () => {
+    const disabled = await app.inject({
+      method: "POST",
+      url: "/internal/whatsapp/connect-page",
+      headers: operatorHeaders,
+    });
+    expect(disabled.statusCode).toBe(409);
+
+    const whatsapp = {
+      status: () => ({
+        state: "qr_required" as const,
+        qr: "2@teste",
+        lastError: null,
+        connectedAt: null,
+        updatedAt: Date.now(),
+        workerRunning: true,
+      }),
+      start: async () => {},
+      stop: async () => {},
+    };
+    const withWhats = await buildApiServer({
+      services: ctx.services,
+      env: loadEnv({ LUMINOR_OPERATOR_TOKEN: OPERATOR_TOKEN, LUMINOR_ADMIN_TOKEN: ADMIN_TOKEN } as NodeJS.ProcessEnv),
+      logger: pino({ level: "silent" }),
+      whatsapp,
+    });
+
+    const created = await withWhats.inject({
+      method: "POST",
+      url: "/internal/whatsapp/connect-page",
+      headers: operatorHeaders,
+    });
+    expect(created.statusCode).toBe(200);
+    const token = new URL(created.json().url).searchParams.get("token")!;
+
+    const page = await withWhats.inject({ method: "GET", url: `/connect/whatsapp?token=${token}` });
+    expect(page.statusCode).toBe(200);
+    expect(page.headers["content-type"]).toContain("text/html");
+    expect(page.body).toContain("Conectar o WhatsApp");
+
+    const status = await withWhats.inject({ method: "GET", url: `/connect/whatsapp/status?token=${token}` });
+    expect(status.json().state).toBe("qr_required");
+    expect(status.json().qrDataUrl).toMatch(/^data:image\/png;base64,/);
+
+    const denied = await withWhats.inject({ method: "GET", url: "/connect/whatsapp?token=invalido" });
+    expect(denied.statusCode).toBe(403);
+    await withWhats.close();
+  });
+
+  it("executa backup consistente pela API de manutenção", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "luminor-backups-"));
+    try {
+      const maintenance = createMaintenanceService({ sqlite: ctx.handle.sqlite, backupsDir: dir });
+      const withMaintenance = await buildApiServer({
+        services: ctx.services,
+        env: loadEnv({ LUMINOR_OPERATOR_TOKEN: OPERATOR_TOKEN, LUMINOR_ADMIN_TOKEN: ADMIN_TOKEN } as NodeJS.ProcessEnv),
+        logger: pino({ level: "silent" }),
+        maintenance,
+      });
+      const response = await withMaintenance.inject({
+        method: "POST",
+        url: "/internal/admin/maintenance/backup",
+        headers: adminHeaders,
+      });
+      expect(response.statusCode).toBe(200);
+      expect(existsSync(response.json().path)).toBe(true);
+
+      const list = await withMaintenance.inject({
+        method: "GET",
+        url: "/internal/admin/maintenance/backups",
+        headers: adminHeaders,
+      });
+      expect(list.json()).toHaveLength(1);
+      await withMaintenance.close();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

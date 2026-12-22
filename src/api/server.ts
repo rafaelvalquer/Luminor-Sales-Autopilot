@@ -1,12 +1,20 @@
 import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
+import fastifyStatic from "@fastify/static";
+import { randomUUID } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { join, relative, resolve } from "node:path";
+import QRCode from "qrcode";
 import type { Logger } from "pino";
 import { LuminorError, serializeError } from "../core/errors.js";
 import { LEAD_CLASSIFICATIONS, type LeadClassification } from "../domain/contact-classification.js";
 import type { Env } from "../config/env.js";
 import type { Services } from "../services/app.js";
 import { createAdminAuthorization } from "../services/admin-authorization.js";
+import { listAudit, recordAudit } from "../services/audit.js";
+import type { MaintenanceService } from "../services/maintenance.js";
 import { PIX_KEY_TYPES } from "../services/settings.js";
 import type { WhatsAppStatus } from "../integrations/whatsapp/channel.js";
+import { renderConnectPage } from "./connect-page.js";
 
 export interface WhatsAppControl {
   status(): WhatsAppStatus & { workerRunning: boolean };
@@ -19,6 +27,7 @@ export interface ApiDeps {
   env: Env;
   logger: Logger;
   whatsapp?: WhatsAppControl;
+  maintenance?: MaintenanceService;
 }
 
 /**
@@ -28,6 +37,30 @@ export interface ApiDeps {
 export async function buildApiServer(deps: ApiDeps) {
   const app = Fastify({ loggerInstance: deps.logger });
   const actor = `human:${deps.env.LUMINOR_OPERATOR_NAME}`;
+
+  // Token efêmero da página local de conexão do WhatsApp (nunca o token operacional).
+  const connectSessions = new Map<string, number>();
+  const CONNECT_TTL_MS = 30 * 60_000;
+  function connectTokenValid(token: string | undefined): boolean {
+    if (!token) return false;
+    const expiresAt = connectSessions.get(token);
+    if (!expiresAt) return false;
+    if (expiresAt < Date.now()) {
+      connectSessions.delete(token);
+      return false;
+    }
+    return true;
+  }
+
+  // Dashboard compilado (se existir) e artefatos dos sites gerados.
+  const dashboardDist = resolve("dashboard/dist");
+  if (existsSync(dashboardDist)) {
+    await app.register(fastifyStatic, { root: dashboardDist, prefix: "/" });
+  }
+  const artifactsRoot = resolve("sites-out");
+  if (existsSync(artifactsRoot)) {
+    await app.register(fastifyStatic, { root: artifactsRoot, prefix: "/artifacts/", decorateReply: false });
+  }
 
   const headerValue = (request: FastifyRequest, name: string): string | undefined => {
     const value = request.headers[name];
@@ -131,6 +164,51 @@ export async function buildApiServer(deps: ApiDeps) {
     }
     await deps.whatsapp.stop();
     return deps.whatsapp.status();
+  });
+
+  /** Gera a página local de conexão (token efêmero, sem expor o token operacional). */
+  app.post("/internal/whatsapp/connect-page", { preHandler: requireOperator }, async (_request, reply) => {
+    if (!deps.whatsapp) {
+      reply.code(409).send({ error: "whatsapp_disabled" });
+      return;
+    }
+    await deps.whatsapp.start();
+    const token = randomUUID();
+    const expiresAt = Date.now() + CONNECT_TTL_MS;
+    connectSessions.set(token, expiresAt);
+    const host = deps.env.LUMINOR_API_HOST === "0.0.0.0" ? "127.0.0.1" : deps.env.LUMINOR_API_HOST;
+    return { url: `http://${host}:${deps.env.LUMINOR_API_PORT}/connect/whatsapp?token=${token}`, expiresAt };
+  });
+
+  app.get<{ Querystring: { token?: string } }>("/connect/whatsapp", async (request, reply) => {
+    if (!connectTokenValid(request.query.token)) {
+      reply.code(403).type("text/html; charset=utf-8");
+      return "<!doctype html><meta charset='utf-8'><h1>Link inválido ou expirado</h1><p>Gere um novo link pelo Codex ou pelo painel.</p>";
+    }
+    reply.type("text/html; charset=utf-8").header("cache-control", "no-store");
+    return renderConnectPage(request.query.token!);
+  });
+
+  app.get<{ Querystring: { token?: string } }>("/connect/whatsapp/status", async (request, reply) => {
+    if (!connectTokenValid(request.query.token)) {
+      reply.code(403).send({ error: "invalid_token" });
+      return;
+    }
+    if (!deps.whatsapp) {
+      return { enabled: false, state: "stopped", qrDataUrl: null, connectedAt: null, lastError: null };
+    }
+    const status = deps.whatsapp.status();
+    const qrDataUrl = status.qr
+      ? await QRCode.toDataURL(status.qr, { margin: 1, width: 300 }).catch(() => null)
+      : null;
+    reply.header("cache-control", "no-store");
+    return {
+      enabled: true,
+      state: status.state,
+      qrDataUrl,
+      connectedAt: status.connectedAt,
+      lastError: status.lastError,
+    };
   });
 
   // ---- Configuração (PIX editável pelo painel) ----
@@ -278,6 +356,116 @@ export async function buildApiServer(deps: ApiDeps) {
     },
   );
 
+  // ---- Dashboard: agregações e telas ----
+
+  app.get("/internal/admin/overview", { preHandler: requireAdmin }, async () =>
+    deps.services.overview.snapshot(),
+  );
+
+  app.get<{ Querystring: { status?: string; search?: string; classification?: string; limit?: string; offset?: string } }>(
+    "/internal/admin/leads",
+    { preHandler: requireAdmin },
+    async (request) =>
+      deps.services.leads.list({
+        status: request.query.status,
+        search: request.query.search,
+        classification: request.query.classification,
+        ...(request.query.limit ? { limit: Number(request.query.limit) } : {}),
+        ...(request.query.offset ? { offset: Number(request.query.offset) } : {}),
+      }),
+  );
+
+  app.get("/internal/admin/campaigns", { preHandler: requireAdmin }, async () =>
+    deps.services.campaigns.list({ limit: 200 }).map((campaign) => deps.services.campaignRunner.progress(campaign.id)),
+  );
+
+  app.post<{ Params: { campaignId: string }; Body: { status?: string } }>(
+    "/internal/admin/campaigns/:campaignId/status",
+    { preHandler: requireAdmin },
+    async (request) => {
+      const allowed = ["active", "paused", "archived"] as const;
+      const status = request.body?.status;
+      if (!status || !(allowed as readonly string[]).includes(status)) {
+        return { error: "invalid_status", allowed };
+      }
+      return deps.services.campaigns.updateStatus(
+        request.params.campaignId,
+        status as (typeof allowed)[number],
+      );
+    },
+  );
+
+  app.get("/internal/admin/sites", { preHandler: requireAdmin }, async () =>
+    deps.services.siteFactory.list({ limit: 200 }).map((site) => ({
+      site,
+      builds: deps.services.siteFactory.listBuilds({ siteId: site.id, limit: 10 }),
+    })),
+  );
+
+  app.get("/internal/admin/renewals", { preHandler: requireAdmin }, async () =>
+    deps.services.domains.listRenewals({ limit: 200 }),
+  );
+
+  app.get<{ Params: { conversationId: string }; Querystring: { messageLimit?: string } }>(
+    "/internal/admin/conversations/:conversationId/context",
+    { preHandler: requireAdmin },
+    async (request) =>
+      deps.services.conversations.getContextForAdmin({
+        conversationId: request.params.conversationId,
+        ...(request.query.messageLimit ? { messageLimit: Number(request.query.messageLimit) } : {}),
+      }),
+  );
+
+  app.get<{ Querystring: { limit?: string } }>(
+    "/internal/admin/audit",
+    { preHandler: requireAdmin },
+    async (request) =>
+      listAudit(deps.services.ctx, {
+        ...(request.query.limit ? { limit: Number(request.query.limit) } : {}),
+      }),
+  );
+
+  app.get("/internal/admin/reference-sites", { preHandler: requireAdmin }, async () =>
+    readReferenceSites(),
+  );
+
+  app.get("/internal/admin/diagnostics", { preHandler: requireAdmin }, async () => ({    env: {
+      LUMINOR_ENV: deps.env.LUMINOR_ENV,
+      LUMINOR_DB_PATH: deps.env.LUMINOR_DB_PATH,
+      LUMINOR_API_HOST: deps.env.LUMINOR_API_HOST,
+      LUMINOR_API_PORT: deps.env.LUMINOR_API_PORT,
+    },
+    configured: {
+      operatorToken: Boolean(deps.env.LUMINOR_OPERATOR_TOKEN),
+      adminToken: Boolean(deps.env.LUMINOR_ADMIN_TOKEN),
+      netlifyToken: Boolean(deps.env.NETLIFY_AUTH_TOKEN),
+      pixKey: deps.services.settings.getPixConfig().configured,
+      googlePlaces: Boolean(deps.env.GOOGLE_PLACES_API_KEY),
+    },
+    automation: deps.services.settings.getAutomationState(),
+    whatsapp: deps.whatsapp ? deps.whatsapp.status() : null,
+    siteFactoryInstalled: existsSync(resolve("site-factory/node_modules/astro")),
+    dashboardBuilt: existsSync(resolve("dashboard/dist")),
+  }));
+
+  app.get("/internal/admin/maintenance/backups", { preHandler: requireAdmin }, async (_request, reply) => {
+    if (!deps.maintenance) {
+      reply.code(503).send({ error: "maintenance_unavailable" });
+      return;
+    }
+    return deps.maintenance.listBackups();
+  });
+
+  app.post("/internal/admin/maintenance/backup", { preHandler: requireAdmin }, async (_request, reply) => {
+    if (!deps.maintenance) {
+      reply.code(503).send({ error: "maintenance_unavailable" });
+      return;
+    }
+    const result = await deps.maintenance.backup();
+    recordAudit(deps.services.ctx, { actor, action: "maintenance.backup_created", detail: { path: result.path } });
+    return result;
+  });
+
   // ---- Contratação, publicação e domínios ----
 
   app.post<{ Params: { dealId: string }; Body: { amountCents?: number; note?: string } }>(
@@ -370,4 +558,38 @@ export async function buildApiServer(deps: ApiDeps) {
   });
 
   return app;
+}
+
+interface ReferenceManifestEntry {
+  family: string;
+  label: string;
+  outputPath: string;
+}
+
+/** Metadados dos 10 sites de referência gerados localmente (se existirem). */
+function readReferenceSites(): Array<{
+  family: string;
+  label: string;
+  demoUrl: string;
+  desktopScreenshot: string | null;
+  mobileScreenshot: string | null;
+}> {
+  const manifestPath = resolve("sites-out/reference/manifest.json");
+  if (!existsSync(manifestPath)) return [];
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as ReferenceManifestEntry[];
+  const root = resolve("sites-out");
+  const screenshots = resolve("sites-out/reference/screenshots");
+
+  return manifest.map((entry) => {
+    const relativePath = relative(root, resolve(entry.outputPath)).replaceAll("\\", "/");
+    const desktop = join(screenshots, `${entry.family}-desktop.png`);
+    const mobile = join(screenshots, `${entry.family}-mobile.png`);
+    return {
+      family: entry.family,
+      label: entry.label,
+      demoUrl: `/artifacts/${relativePath}/index.html`,
+      desktopScreenshot: existsSync(desktop) ? `/artifacts/reference/screenshots/${entry.family}-desktop.png` : null,
+      mobileScreenshot: existsSync(mobile) ? `/artifacts/reference/screenshots/${entry.family}-mobile.png` : null,
+    };
+  });
 }

@@ -123,6 +123,19 @@ Codex → prospect_search → ProspectingSource (OSM/Overpass ou Google Places)
 - A análise de site segue no máximo 3 redirecionamentos, sempre revalidando o host (bloqueia locais/privados).
 - `prospect_search` é somente leitura; o registro é decisão explícita do Codex.
 
+## Dashboard e página de conexão
+
+```
+dashboard (React/Vite) → /internal/admin/* (x-admin-token) e /internal/whatsapp/* (x-operator-token)
+Codex → POST /internal/whatsapp/connect-page → URL /connect/whatsapp?token=<efêmero>
+       → página local com QR auto-atualizável → Rafael escaneia → sessão conectada
+```
+
+- Os tokens do painel ficam em `sessionStorage`; nunca são enviados ao MCP do Codex.
+- `/connect/whatsapp` usa token temporário de 30 min, sem expor o token operacional na URL.
+- A API serve `dashboard/dist` e os artefatos de site (`/artifacts`) localmente.
+- Em produção local, o Codex pode operar sem o dashboard; ele é complementar.
+
 ## Brand Intelligence e Site Factory
 
 ```

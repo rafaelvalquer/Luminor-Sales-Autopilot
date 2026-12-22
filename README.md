@@ -36,13 +36,15 @@ Instalação automatizada: `powershell -ExecutionPolicy Bypass -File .\scripts\i
 ## Estado atual
 
 Fases **P0–P3 concluídas**, **P4 base**, **P5 (WhatsApp, núcleo)**, **P6 (prospecção real)**,
-**P7/P15 (Brand Intelligence + Site Factory + biblioteca visual com 51 variações)** e
-**P8 (Netlify, homologado em demo)** implementados, além do núcleo financeiro **PIX manual**.
+**P7/P15 (Brand Intelligence + Site Factory + biblioteca visual com 51 variações)**,
+**P8 (Netlify, homologado em demo)**, **P11 (playbook de campanha)** e
+**P12 (dashboard administrativo)** implementados, além do núcleo financeiro **PIX manual**.
 Código real e testado: domínio comercial, persistência SQLite, fila de tarefas com lease,
-72 ferramentas MCP, gateway WhatsApp com outbox, prospecção em fontes autorizadas, geração de
-sites Astro com build real, publicação Netlify e API operacional/administrativa.
-Ainda pendentes: Lighthouse/acessibilidade automatizados, dashboard React e registro real de
-domínios.
+72 ferramentas MCP, gateway WhatsApp com outbox e página local de QR, prospecção em fontes
+autorizadas, geração de sites Astro com build real, publicação Netlify, dashboard React e API
+operacional/administrativa.
+Ainda pendentes: homologação integrada de 30 leads, sessão real do WhatsApp, piloto real de 5
+empresas e registro real de domínios.
 
 Detalhes e bloqueios externos em `PROJECT_STATUS.md` e `MASTER_DEVELOPMENT_PLAN.md`.
 
