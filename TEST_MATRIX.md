@@ -1,7 +1,7 @@
 # TEST_MATRIX.md
 
 **Execução:** `npm test` (Vitest) e `npm run typecheck`.
-**Último resultado:** 36 arquivos, 274 testes, todos passando (2026-12-22).
+**Último resultado:** 37 arquivos, 278 testes (271 passando; 7 falham por divergência do commit `e8f210e` sobre autorização do destinatário), 2026-12-22.
 
 ## Testes automatizados
 
@@ -41,6 +41,7 @@
 | `tests/integration/site-factory-real-build.test.ts` | E2E local | Build Astro + Tailwind real do site gerado, saída com `index.html` e página de agradecimento (executa quando a fábrica está instalada) | ✅ |
 | `tests/unit/build-lock.test.ts` | Unitário | Exclusão mútua do lock entre builds, timeout e recuperação de lock órfão (stale) | ✅ |
 | `tests/unit/layout-families.test.ts` | Unitário | Dez famílias, seções válidas, 50+ variações visuais, sugestão por segmento, briefing de direção de arte por segmento e família inválida | ✅ |
+| `tests/unit/csv.test.ts` | Unitário | CSV com `;`, BOM, aspas, campos multilinha, aspas duplicadas e linhas vazias | ✅ |
 | `tests/unit/netlify-client.test.ts` | Contrato | Token obrigatório, criação de site, deploy por digest (manifesto/upload/polling), domínio, SSL, rollback, mapeamento de erros | ✅ |
 | `tests/integration/netlify-hosting.test.ts` | Integração | Publicação de demo idempotente, build obrigatório, gating de produção (pagamento + domínio + HTTPS), domínio registrado, rollback, validação SSL | ✅ |
 

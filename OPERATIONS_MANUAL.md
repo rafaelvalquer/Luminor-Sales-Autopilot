@@ -206,6 +206,23 @@ cd ..
 
 Reconexão é automática com backoff. Falha de autenticação exige novo QR. Grupos são ignorados.
 
+## Importação da Central de Prospecção
+
+```powershell
+# Inspeção (não grava nada)
+npm run leads:import-prospeccao -- "D:\Projetos\Luminor-Prospeccao\base\leads.csv"
+
+# Importação real
+npm run leads:import-prospeccao -- "D:\Projetos\Luminor-Prospeccao\base\leads.csv" --apply
+
+# Incluir também descartados/perdidos
+npm run leads:import-prospeccao -- "D:\Projetos\Luminor-Prospeccao\base\leads.csv" --apply --all
+```
+
+- Idempotente: reexecutar mescla por telefone/site/empresa+cidade.
+- `nao_contatar` vira `do_not_contact`; nenhum consentimento é inferido.
+- Evidências e status original ficam registrados no lead.
+
 ## Campanha comercial (Codex)
 
 - `campaign_playbook_get`: processo completo em 14 estágios.

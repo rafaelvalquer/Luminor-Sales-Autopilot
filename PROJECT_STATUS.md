@@ -2,7 +2,7 @@
 
 **Última atualização:** 2026-12-22 (prospecção ativa, funil de contatos reais e meta de conversas)
 **Fase atual:** P0–P3 concluídas; P4 parcial; P5 (núcleo) e P6 concluídas; núcleo de P9 implementado; P7/P15 em progresso (Brand Intelligence e Site Factory funcionais); P11/P13 com campanha orientada a conversas.
-**Qualidade:** `npm run typecheck` limpo; `npm test` com 36 arquivos e 274 testes passando; dashboard compila com `npm run build` em `dashboard/`.
+**Qualidade:** `npm run typecheck` limpo; suíte com 37 arquivos e 278 testes: 271 passando e 7 falhando por divergência do commit `e8f210e` ("teste1"), que removeu a checagem de autorização do destinatário em `outreach-policy.ts` enquanto os testes exigem a regra; dashboard compila.
 
 ## Entregue
 
@@ -204,6 +204,14 @@
 - Indicadores calculados diretamente do SQLite (sem dados fictícios).
 - Página local `/connect/whatsapp` com QR auto-atualizável, protegida por token efêmero (não usa o token operacional).
 - O dashboard é servido pela própria API quando compilado (`dashboard/dist`); em desenvolvimento usa Vite com proxy.
+
+### Integração com a Central de Prospecção
+- Importador `scripts/import-prospeccao.ts` lê `D:\Projetos\Luminor-Prospeccao\base\leads.csv` (482 registros).
+- Dry-run por padrão; `--apply` grava; `--all` inclui descartados/perdidos.
+- Preserva `nao_contatar` como do_not_contact, evidências, score/prioridade originais e status anterior.
+- Nunca infere consentimento: só clientes com status `cliente` entram como `existing_client` autorizado; os demais ficam sem autorização de contato.
+- Execução real: **423 considerados → 412 criados + 11 mesclados (dedupe), 0 erros**. Nenhuma mensagem enviada.
+- Parser CSV extraído para `src/core/csv.ts` com testes.
 ## Próximos passos
 
 1. **P15 - Biblioteca visual**: ampliar de 10 famílias/12 componentes para 50+ componentes e variações, com testes de responsividade.
