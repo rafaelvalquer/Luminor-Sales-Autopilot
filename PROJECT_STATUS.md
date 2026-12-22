@@ -2,7 +2,7 @@
 
 **Última atualização:** 2026-12-22 (prospecção ativa, funil de contatos reais e meta de conversas)
 **Fase atual:** P0–P3 concluídas; P4 parcial; P5 (núcleo) e P6 concluídas; núcleo de P9 implementado; P7/P15 em progresso (Brand Intelligence e Site Factory funcionais); P11/P13 com campanha orientada a conversas.
-**Qualidade:** `npm run typecheck` limpo; `npm test` com 33 arquivos e 251 testes passando; dashboard compila com `npm run build` em `dashboard/`.
+**Qualidade:** `npm run typecheck` limpo; `npm test` com 34 arquivos e 258 testes passando; dashboard compila com `npm run build` em `dashboard/`.
 
 ## Entregue
 
@@ -146,6 +146,13 @@
 - **Identidade:** perguntas "é você, Rafael?", "é humano?" ou "é um robô?" são detectadas e o
   contexto/caixa de retomada traz uma resposta honesta e natural (`identityDisclosure`). O agente fala
   no estilo do Rafael, mas nunca se passa por ele nem nega a automação.
+- **Portão de desenvolvimento de site:** fora ou dentro de campanha, o site comercial exige WhatsApp
+  viável (validado ou inbound comprovado) e autorização registrada; lead sem canal não recebe
+  demonstração completa. A criação para outra finalidade exige `purpose: authorized_other` e autorização.
+- **Pesquisa multi-fonte:** quando a fonte não traz telefone, o site institucional da empresa é
+  consultado (links `wa.me`, `tel:`, `mailto:` e telefones anunciados), com origem registrada.
+- **Lote de primeiros contatos:** `outreach_start_batch` processa cada lead isoladamente; erro em um
+  não cancela os demais.
 - **Homologação real do primeiro envio (2026-12-22):** executada no próprio número conectado do Rafael
   (`+5511****0795`, sem contatar terceiros). O lead foi criado, o canal verificado pelo provedor como
   disponível, a autorização operacional estava concedida, a conversa foi criada pelo sistema, a

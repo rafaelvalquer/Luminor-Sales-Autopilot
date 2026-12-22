@@ -101,4 +101,7 @@ Demonstrações comerciais (antes do fechamento) são publicadas como preview n�
   encerra-se a aquisição, mas não as negociações abertas.
 - Verificação de número no WhatsApp **nunca** é contato comercial.
 - Não desenvolver site completo antes de validar o canal e registrar a autorização.
+- A ausência de telefone em uma fonte (ex.: OpenStreetMap) não é ausência definitiva de canal:
+  consulte site institucional, páginas de contato públicas e outras fontes autorizadas, registrando a origem.
+- Um lead inelegível não interrompe o processamento dos demais; registre o motivo e siga.
 - Não contornar bloqueios, limites ou proteções anti-spam do WhatsApp.

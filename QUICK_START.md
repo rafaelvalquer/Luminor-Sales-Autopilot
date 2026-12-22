@@ -70,8 +70,9 @@ O Codex usa as ferramentas MCP e os checkpoints persistentes. O painel é opcion
 4. Valida o número comercial no WhatsApp (existir conta não é autorização nem conversa).
 5. Registra a autorização do destinatário quando houver.
 6. Analisa a identidade visual, cria/valida/publica a demonstração.
-7. Envia a primeira abordagem individual com `conversation_start_outreach` (cria a conversa se não
-   existir e enfileira a mensagem; o worker envia pelo gateway).
+7. Envia a primeira abordagem individual com `conversation_start_outreach` ou
+   `outreach_start_batch` (cria a conversa se não existir e enfileira a mensagem; o worker envia pelo
+   gateway). Um lead inelegível não interrompe o lote.
 8. Passa a processar respostas.
 9. Só conta cliente quando há resposta humana relevante e conversa estabelecida.
 10. Continua até a meta ou até um limite operacional legítimo (duração, volume, tentativas),

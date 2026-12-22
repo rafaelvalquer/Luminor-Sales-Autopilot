@@ -69,9 +69,18 @@ O Rafael autorizou iniciar conversas comerciais em nome da Luminor com destinat�
 esse tipo de comunicação. A autorização do Rafael não substitui a do destinatário.
 
 O Codex **não é apenas um atendente**: ele pode dar o primeiro passo. A primeira mensagem é iniciada
-com `conversation_start_outreach`, que cria a conversa no CRM se ainda não existir e enfileira o
-texto individual para o worker do gateway. Não é necessário que o cliente escreva primeiro, que
-exista histórico ou que Rafael abra a conversa.
+com `conversation_start_outreach` (ou em lote com `outreach_start_batch`), que cria a conversa no CRM
+se ainda não existir e enfileira o texto individual para o worker do gateway. Não é necessário que o
+cliente escreva primeiro, que exista histórico ou que Rafael abra a conversa.
+
+Não peça autorização para cada etapa rotineira: o comando inicial já autoriza pesquisar, criar site,
+publicar demo, preparar e enviar a primeira mensagem, negociar e enviar PIX. Registre bloqueios
+individuais e siga para a próxima oportunidade. Só peça ajuda para autenticação, credenciais,
+permissões, custos não autorizados ou confirmação financeira.
+
+A ausência de telefone em uma fonte (por exemplo, OpenStreetMap) não é ausência definitiva de canal:
+procure no site institucional da empresa, em páginas de contato públicas e em outras fontes
+autorizadas, registrando a origem de cada informação.
 
 Sequência obrigatória antes de abordar:
 

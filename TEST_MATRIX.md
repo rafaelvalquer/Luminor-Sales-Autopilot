@@ -1,7 +1,7 @@
 # TEST_MATRIX.md
 
 **Execução:** `npm test` (Vitest) e `npm run typecheck`.
-**Último resultado:** 33 arquivos, 251 testes, todos passando (2026-12-22).
+**Último resultado:** 34 arquivos, 258 testes, todos passando (2026-12-22).
 
 ## Testes automatizados
 
@@ -15,7 +15,7 @@
 | `tests/unit/opt-out.test.ts` | Segurança | Detecção de opt-out sem confundir recusa comercial | ✅ |
 | `tests/unit/phone.test.ts` | Unitário | Normalização E.164 BR e rejeição de inválidos | ✅ |
 | `tests/integration/leads.test.ts` | Integração | Deduplicação, consentimento, DNC definitivo, transições, score persistido | ✅ |
-| `tests/integration/conversations.test.ts` | Integração | Inbound sanitizado, dedupe, opt-out automático, bloqueio de envio, outbox, handoff e retorno ao Codex, paginação de não lidas, cancelamento de envios pendentes, primeiro contato outbound (cria conversa, enfileira, idempotência, autonomia operacional, limites, bloqueios) | ✅ |
+| `tests/integration/conversations.test.ts` | Integração | Inbound sanitizado, dedupe, opt-out automático, bloqueio de envio, outbox, handoff e retorno ao Codex, paginação de não lidas, cancelamento de envios pendentes, primeiro contato outbound (cria conversa, enfileira, idempotência, autonomia operacional, limites, bloqueios, lote sem abortar por inelegível) | ✅ |
 | `tests/integration/tasks.test.ts` | Integração | Dedupe, claim atômico, retry/backoff, dead letter, dueAt, lease, heartbeat, recuperação de abandonadas, propriedade por token, worker antigo, cancelamento concorrente | ✅ |
 | `tests/integration/payments.test.ts` | Integração | Condições/PIX, instruções idempotentes, pagamento informado → handoff, sem confirmação automática, confirmação/rejeição administrativa autorizada, entrada+saldo, bloqueio sem aprovação, domínio/HTTPS na publicação e entrega | ✅ |
 | `tests/integration/mcp.test.ts` | Integração | Ferramentas expostas, ausência de ferramentas de confirmação/admin, chamadas reais em memória, erro estruturado | ✅ |
@@ -29,12 +29,13 @@
 | `tests/integration/campaign-automation.test.ts` | Integração | Resposta automática/ausência/bot não contam; recusa e opt-out; número inválido; sem resposta reconcilia para aguardando; interesse estabelece uma vez; duplicidade; resposta neutra; meta atingida mantém negociações; retomada em outro processo; lote contínuo com dedupe/limites; ingestão real do WhatsApp | ✅ |
 | `tests/integration/whatsapp-verification.test.ts` | Integração | Verificação de número pelo worker, estado inválido, ack de entrega/leitura monotônico, estados de contato (autorização, envio, resposta, conversa) | ✅ |
 | `tests/unit/gateway-control.test.ts` | Unitário | Cliente local de status/página QR com token operacional, erro HTTP estruturado e exigência de token | ✅ |
+| `tests/unit/contact-extractor.test.ts` | Unitário | Extração de `wa.me`, `tel:`, `mailto:` e telefone anunciado; descarte de inválidos; busca de página de contato; bloqueio SSRF | ✅ |
 | `tests/unit/identity-disclosure.test.ts` | Unitário | Detecção de pergunta de identidade (Rafael/humano/bot), não confundir dúvida comercial, resposta honesta que nunca afirma ser o Rafael | ✅ |
 | `tests/unit/prospecting-sources.test.ts` | Unitário | Mapeamento de segmentos OSM, consulta Overpass, parsing/dedupe, fallback entre endpoints, Google Places (corpo, parsing, chave, headers) | ✅ |
 | `tests/unit/website-analyzer.test.ts` | Segurança/Unitário | Bloqueio SSRF, site moderno/antigo, redirect privado, falha de rede, limite de HTML | ✅ |
-| `tests/integration/prospecting.test.ts` | Integração | Busca com fonte fake, análise de presença, score, duplicidade, registro em lote/dedupe, fonte desconhecida | ✅ |
+| `tests/integration/prospecting.test.ts` | Integração | Busca com fonte fake, análise de presença, score, duplicidade, registro em lote/dedupe, fonte desconhecida, enriquecimento de telefone/e-mail pelo site institucional | ✅ |
 | `tests/integration/brand-intelligence.test.ts` | Integração | Perfil versionado, validação, contraste, avisos de confiança/fotos, lead inexistente | ✅ |
-| `tests/integration/site-factory.test.ts` | Integração | Perfil validado obrigatório, builds demo/staging/produção com marcador de ambiente, noindex x canonical, produção exige domínio, idempotência, imutabilidade, isolamento de mídia concorrente, falha de build e reprovação de qualidade | ✅ |
+| `tests/integration/site-factory.test.ts` | Integração | Perfil validado obrigatório, portão comercial (WhatsApp viável + autorização), builds demo/staging/produção com marcador de ambiente, noindex x canonical, produção exige domínio, idempotência, imutabilidade, isolamento de mídia concorrente, falha de build e reprovação de qualidade | ✅ |
 | `tests/integration/site-factory-real-build.test.ts` | E2E local | Build Astro + Tailwind real do site gerado, saída com `index.html` e página de agradecimento (executa quando a fábrica está instalada) | ✅ |
 | `tests/unit/build-lock.test.ts` | Unitário | Exclusão mútua do lock entre builds, timeout e recuperação de lock órfão (stale) | ✅ |
 | `tests/unit/layout-families.test.ts` | Unitário | Dez famílias, seções válidas, 50+ variações visuais, sugestão por segmento e família inválida | ✅ |

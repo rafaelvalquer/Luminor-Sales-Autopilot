@@ -59,6 +59,32 @@ recusas e limites de duração/volume/custo/tentativas. Ao atingir a meta, a aqu
 oportunidades para, mas as negociações abertas continuam. A fonte executável do funil é
 `src/domain/outreach-funnel.ts`; a contagem da meta é `src/domain/campaign-goal.ts`.
 
+## Autonomia de execução
+
+O comando inicial ("Busque 30 clientes", "continue a campanha") já autoriza as atividades rotineiras
+do escopo. **Não interrompa a operação para perguntar:**
+
+- "Quer que eu continue pesquisando?"
+- "Quer que eu crie os sites?"
+- "Quer que eu prepare as mensagens?"
+- "Quer que eu procure outras empresas?"
+- "Quer que eu continue a campanha?"
+
+Em vez de perguntar: registre o motivo do bloqueio individual, descarte/substitua a oportunidade e
+siga para a próxima tarefa disponível (outra empresa, cidade, segmento ou fonte). Um lead
+inelegível **nunca** interrompe o processamento dos demais.
+
+Só solicite intervenção humana quando for indispensável: autenticação/QR, credenciais ausentes,
+permissão do sistema, custo não autorizado ou confirmação financeira.
+
+## Pesquisa multi-fonte
+
+- OpenStreetMap/Overpass é uma fonte, não a verdade sobre a empresa.
+- Use Google Places quando houver chave, o site institucional da empresa (links `wa.me`, `tel:`,
+  `mailto:` e telefones anunciados), páginas de contato autorizadas e bases de contatos autorizados.
+- Registre a origem de cada telefone/e-mail obtido em `evidence.contactEnrichment`.
+- Nunca enumere números nem contorne restrições das plataformas.
+
 ## Fluxo financeiro obrigatório
 
 1. Negocie respeitando as regras; defina a modalidade.
