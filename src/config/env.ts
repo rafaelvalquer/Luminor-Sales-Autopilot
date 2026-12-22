@@ -20,6 +20,11 @@ const EnvSchema = z.object({
     .enum(["true", "false"])
     .default("false")
     .transform((value) => value === "true"),
+  /** Autorização operacional persistente do Rafael para o Codex iniciar abordagens elegíveis. */
+  OUTREACH_AUTONOMY_ENABLED: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
 
   // Pagamento via PIX direto para a conta do Rafael (sem gateway externo).
   PIX_KEY_TYPE: z.enum(["PHONE", "EMAIL", "CPF", "CNPJ", "RANDOM"]).default("PHONE"),

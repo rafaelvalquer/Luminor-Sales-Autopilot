@@ -42,6 +42,8 @@ describe("servidor MCP (transporte em memória)", () => {
         "prospect_search",
         "prospect_register",
         "message_queue_reply",
+        "conversation_start_outreach",
+        "outreach_autonomy_status",
         "deal_transition",
         "payment_conditions_get",
         "payment_prepare_pix_message",

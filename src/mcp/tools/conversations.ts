@@ -95,6 +95,20 @@ export function registerConversationTools(server: McpServer, services: Services)
   );
 
   server.registerTool(
+    "conversation_start_outreach",
+    {
+      description:
+        "PRIMEIRO CONTATO COMERCIAL: cria a conversa no CRM se necessário e enfileira a primeira mensagem individualizada para o worker enviar pelo WhatsApp. Não depende de mensagem recebida nem de histórico. Exige autorização do destinatário registrada e WhatsApp validado; bloqueia DNC, número inválido e duplicidade após reinício.",
+      inputSchema: {
+        leadId: z.string().min(1),
+        body: z.string().min(1).max(4_000),
+        sentBy: z.string().max(60).optional(),
+      },
+    },
+    async (args) => runTool(() => services.conversations.startOutreach(args)),
+  );
+
+  server.registerTool(
     "message_queue_reply",
     {
       description:

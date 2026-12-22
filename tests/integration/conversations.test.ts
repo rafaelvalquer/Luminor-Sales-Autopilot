@@ -183,4 +183,109 @@ describe("conversas e mensagens (integração SQLite)", () => {
     expect(ctx.services.conversations.listMessages(conv4.id)[0]?.status).toBe("cancelled");
     expect(ctx.services.tasks.get(q4.task.id)?.status).toBe("cancelled");
   });
+
+  describe("primeiro contato comercial (outbound iniciado pelo Codex)", () => {
+    beforeEach(() => {
+      ctx.services.settings.setOutreachAutonomy({ enabled: true, grantedBy: "Rafael" }, "test");
+    });
+
+    function eligibleLead(phone = "11999998888") {
+      const lead = ctx.services.leads.upsert({
+        companyName: "Empresa Elegível",
+        phone,
+        whatsappId: phone,
+        source: "manual",
+        contactAuthorized: true,
+        consentSource: "autorização registrada",
+      });
+      ctx.services.whatsappVerification.recordCheck({ leadId: lead.id, phone: lead.phoneE164!, registered: true });
+      return ctx.services.leads.get(lead.id);
+    }
+
+    it("cria a conversa e enfileira a primeira mensagem sem histórico anterior", () => {
+      const lead = eligibleLead();
+      const result = ctx.services.conversations.startOutreach({
+        leadId: lead.id,
+        body: "Olá! Aqui é da Luminor Software. Preparei uma proposta de site para sua empresa. Posso te mostrar?",
+      });
+      expect(result.existing).toBe(false);
+      expect(result.conversation.leadId).toBe(lead.id);
+      expect(result.message.direction).toBe("outbound");
+      expect(result.message.status).toBe("queued");
+      expect(result.task?.type).toBe("whatsapp.send_message");
+      expect(ctx.services.conversations.listMessages(result.conversation.id)).toHaveLength(1);
+    });
+
+    it("é idempotente enquanto a primeira mensagem está na fila", () => {
+      const lead = eligibleLead("11999998889");
+      const first = ctx.services.conversations.startOutreach({ leadId: lead.id, body: "Primeira" });
+      const second = ctx.services.conversations.startOutreach({ leadId: lead.id, body: "Primeira" });
+      expect(second.existing).toBe(true);
+      expect(second.message.id).toBe(first.message.id);
+      expect(ctx.services.conversations.listMessages(first.conversation.id)).toHaveLength(1);
+    });
+
+    it("bloqueia sem autorização do destinatário, sem WhatsApp validado, inválido e DNC", () => {
+      const unauthorized = ctx.services.leads.upsert({ companyName: "Sem autorização", phone: "11999998880", source: "manual" });
+      expect(() => ctx.services.conversations.startOutreach({ leadId: unauthorized.id, body: "Oi" })).toThrow(/Autorização/);
+
+      const unverified = ctx.services.leads.upsert({
+        companyName: "Sem validação",
+        phone: "11999998881",
+        source: "manual",
+        contactAuthorized: true,
+      });
+      expect(() => ctx.services.conversations.startOutreach({ leadId: unverified.id, body: "Oi" })).toThrow(/não validado/);
+
+      const invalid = eligibleLead("11999998882");
+      ctx.services.whatsappVerification.recordCheck({ leadId: invalid.id, phone: invalid.phoneE164!, registered: false });
+      expect(() => ctx.services.conversations.startOutreach({ leadId: invalid.id, body: "Oi" })).toThrow(/inválido/);
+
+      const dnc = eligibleLead("11999998883");
+      ctx.services.leads.markDoNotContact(dnc.id, "pedido do cliente");
+      expect(() => ctx.services.conversations.startOutreach({ leadId: dnc.id, body: "Oi" })).toThrow(/do_not_contact/);
+    });
+
+    it("não duplica abordagem já enviada e exige reconciliação de envio incerto", () => {
+      const lead = eligibleLead("11999998884");
+      const first = ctx.services.conversations.startOutreach({ leadId: lead.id, body: "Primeira" });
+      ctx.services.conversations.beginSend(first.message.id);
+      ctx.services.conversations.markMessageSent(first.message.id, "ext_first");
+      expect(() => ctx.services.conversations.startOutreach({ leadId: lead.id, body: "De novo" })).toThrow(/já realizado/);
+
+      const lead2 = eligibleLead("11999998885");
+      const second = ctx.services.conversations.startOutreach({ leadId: lead2.id, body: "Primeira" });
+      ctx.services.conversations.beginSend(second.message.id);
+      ctx.services.conversations.markMessageUncertain(second.message.id, "interrupção");
+      expect(() => ctx.services.conversations.startOutreach({ leadId: lead2.id, body: "De novo" })).toThrow(/incerto/);
+    });
+    it("exige autorização operacional persistente e respeita limite por hora", () => {
+      const lead = ctx.services.leads.upsert({
+        companyName: "Empresa Limite",
+        phone: "11999997777",
+        source: "manual",
+        contactAuthorized: true,
+      });
+      ctx.services.whatsappVerification.recordCheck({ leadId: lead.id, phone: lead.phoneE164!, registered: true });
+      ctx.services.settings.setOutreachAutonomy({ enabled: false }, "test");
+      expect(() => ctx.services.conversations.startOutreach({ leadId: lead.id, body: "Oi" })).toThrow(
+        /Autorização operacional/,
+      );
+
+      ctx.services.settings.setOutreachAutonomy({ enabled: true, grantedBy: "Rafael", maxPerHour: 1, maxPerDay: 10 }, "test");
+      expect(ctx.services.settings.getOutreachAutonomy().enabled).toBe(true);
+      ctx.services.conversations.startOutreach({ leadId: lead.id, body: "Oi" });
+
+      const other = ctx.services.leads.upsert({
+        companyName: "Outra Empresa",
+        phone: "11999997778",
+        source: "manual",
+        contactAuthorized: true,
+      });
+      ctx.services.whatsappVerification.recordCheck({ leadId: other.id, phone: other.phoneE164!, registered: true });
+      expect(() => ctx.services.conversations.startOutreach({ leadId: other.id, body: "Oi" })).toThrow(
+        /por hora/,
+      );
+    });
+  });
 });

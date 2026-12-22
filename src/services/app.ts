@@ -28,6 +28,7 @@ export interface CreateServicesOptions {
   db: Db;
   clock?: Clock;
   automationPausedByDefault?: boolean;
+  outreachAutonomyEnabledByDefault?: boolean;
   pixKeyType?: PixKeyType;
   pixKey?: string;
   prospectingSources?: ProspectingSource[];
@@ -43,12 +44,13 @@ export interface CreateServicesOptions {
 export function createServices(options: CreateServicesOptions) {
   const ctx = createContext(options.db, options.clock ?? systemClock);
   const tasks = createTaskService(ctx);
-  const conversations = createConversationService(ctx, { tasks });
   const settings = createSettingsService(ctx, {
     automationPaused: options.automationPausedByDefault ?? false,
+    outreachAutonomyEnabled: options.outreachAutonomyEnabledByDefault ?? false,
     pixKeyType: options.pixKeyType ?? "PHONE",
     ...(options.pixKey ? { pixKey: options.pixKey } : {}),
   });
+  const conversations = createConversationService(ctx, { tasks, settings });
   const handoffs = createHandoffService(ctx, { conversations });
   const leads = createLeadService(ctx, { conversations });
   const brand = createBrandIntelligenceService(ctx);

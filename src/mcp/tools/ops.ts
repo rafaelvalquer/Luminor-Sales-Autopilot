@@ -21,6 +21,17 @@ export function registerOpsTools(server: McpServer, services: Services): void {
   );
 
   server.registerTool(
+    "outreach_autonomy_status",
+    {
+      description:
+        "Status da autorização OPERACIONAL do Rafael para o Codex iniciar abordagens sem aprovação individual (não é autorização do destinatário). Concessão/revogação é ação administrativa via API/painel.",
+      inputSchema: {},
+      annotations: { readOnlyHint: true },
+    },
+    async () => runTool(() => services.settings.getOutreachAutonomy()),
+  );
+
+  server.registerTool(
     "task_list",
     {
       description: "Lista tarefas da fila persistente (pendentes, executando, concluídas, com erro).",

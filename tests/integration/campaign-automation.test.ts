@@ -289,6 +289,38 @@ describe("contabilização de contatos reais", () => {
     expect(ctx.services.campaignRunner.progress(campaign.id).established).toBe(1);
   });
 
+  it("primeiro contato: cria conversa, worker envia e campanha avança para aguardando", async () => {
+    const { campaign } = startCampaign(1);
+    ctx.services.settings.setOutreachAutonomy({ enabled: true, grantedBy: "Rafael" }, "test");
+    const lead = createLead({ authorized: true });
+    ctx.services.campaignRunner.addLeads({ campaignId: campaign.id, leadIds: [lead.id] });
+    ctx.services.whatsappVerification.recordCheck({ leadId: lead.id, phone: lead.phoneE164!, registered: true });
+    setStage(campaign.id, lead.id, "demo_site_published");
+
+    const outreach = ctx.services.conversations.startOutreach({
+      leadId: lead.id,
+      body: "Olá! Aqui é da Luminor Software. Preparei uma proposta de site para sua empresa. Posso te mostrar?",
+    });
+    expect(outreach.existing).toBe(false);
+    expect(ctx.services.conversations.list({}).length).toBe(1); // conversa criada do zero
+
+    const channel = new FakeCommunicationChannel();
+    const worker = startOutboundWorker({ services: ctx.services, channel, logger: silentLogger, intervalMs: 3_600_000 });
+    try {
+      expect(await worker.runOnce()).toBe("sent");
+    } finally {
+      worker.stop();
+    }
+    expect(channel.sent[0]?.text).toMatch(/Luminor Software/);
+    const message = ctx.services.conversations.listMessages(outreach.conversation.id)[0];
+    expect(message?.status).toBe("sent");
+    expect(message?.externalId).toBe("fake_out_1");
+
+    const progress = ctx.services.campaignRunner.progress(campaign.id);
+    expect(progress.counts.awaiting_response).toBe(1);
+    expect(progress.established).toBe(0);
+  });
+
   it("worker bloqueia nova abordagem quando o limite de volume da campanha foi atingido", async () => {
     const { campaign, lead } = seedAwaiting();
     ctx.services.ctx.db

@@ -241,7 +241,29 @@ export async function buildApiServer(deps: ApiDeps) {
   app.get("/internal/settings", { preHandler: requireAdmin }, async () => ({
     automation: deps.services.settings.getAutomationState(),
     pix: deps.services.settings.getPixConfig(),
+    outreachAutonomy: deps.services.settings.getOutreachAutonomy(),
   }));
+
+  app.get("/internal/admin/outreach/autonomy", { preHandler: requireAdmin }, async () =>
+    deps.services.settings.getOutreachAutonomy(),
+  );
+
+  app.put<{ Body: { enabled?: boolean; maxPerHour?: number; maxPerDay?: number } }>(
+    "/internal/admin/outreach/autonomy",
+    { preHandler: requireAdmin },
+    async (request) => {
+      if (typeof request.body?.enabled !== "boolean") return { error: "enabled (boolean) é obrigatório" };
+      return deps.services.settings.setOutreachAutonomy(
+        {
+          enabled: request.body.enabled,
+          ...(request.body.maxPerHour !== undefined ? { maxPerHour: request.body.maxPerHour } : {}),
+          ...(request.body.maxPerDay !== undefined ? { maxPerDay: request.body.maxPerDay } : {}),
+          grantedBy: actor,
+        },
+        actor,
+      );
+    },
+  );
 
   app.put<{ Body: { keyType?: string; key?: string } }>(
     "/internal/settings/pix",

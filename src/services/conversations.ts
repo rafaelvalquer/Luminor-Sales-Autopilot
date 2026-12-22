@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, inArray, type SQL } from "drizzle-orm";
+import { and, desc, eq, gt, gte, inArray, type SQL } from "drizzle-orm";
 import { AuthorizationError, BusinessRuleError, NotFoundError, ValidationError } from "../core/errors.js";
 import { ID_PREFIX, newId } from "../core/ids.js";
 import { detectOptOut } from "../core/opt-out.js";
@@ -8,6 +8,7 @@ import { classifyInboundResponse } from "../domain/response-classification.js";
 import { conversations, leads, messages } from "../db/schema.js";
 import { recordAudit, recordEvent } from "./audit.js";
 import type { ServiceContext } from "./context.js";
+import type { SettingsService } from "./settings.js";
 import type { TaskRow, TaskService } from "./tasks.js";
 
 export type ConversationRow = typeof conversations.$inferSelect;
@@ -39,6 +40,12 @@ export interface QueueReplyInput {
   sentBy?: string;
 }
 
+export interface StartOutreachInput {
+  leadId: string;
+  body: string;
+  sentBy?: string;
+}
+
 export interface IngestInboundResult {
   message: MessageRow;
   conversation: ConversationRow;
@@ -47,7 +54,10 @@ export interface IngestInboundResult {
   optOut: boolean;
 }
 
-export function createConversationService(ctx: ServiceContext, deps: { tasks: TaskService }) {
+export function createConversationService(
+  ctx: ServiceContext,
+  deps: { tasks: TaskService; settings?: SettingsService },
+) {
   function getLead(leadId: string) {
     const lead = ctx.db.select().from(leads).where(eq(leads.id, leadId)).get();
     if (!lead) throw new NotFoundError("lead", leadId);
@@ -395,6 +405,119 @@ export function createConversationService(ctx: ServiceContext, deps: { tasks: Ta
         });
         return { message: getMessage(messageId), task };
       });
+    },
+
+    /**
+     * PRIMEIRO CONTATO COMERCIAL.
+     *
+     * Cria a conversa no CRM se ainda não existir e enfileira a primeira
+     * mensagem para o worker do WhatsApp. Não depende de mensagem recebida,
+     * histórico anterior nem de Rafael abrir a conversa.
+     *
+     * Requisitos preservados: autorização do destinatário registrada, número
+     * com WhatsApp validado, contato comercial acessível, sem DNC e sem
+     * abordagem anterior (nunca duplica após reinício).
+     */
+    startOutreach(input: StartOutreachInput) {
+      const lead = getLead(input.leadId);
+      const autonomy = deps.settings?.getOutreachAutonomy();
+      if (!autonomy?.enabled) {
+        throw new AuthorizationError(
+          "Autorização operacional do Rafael não concedida para abordagens automáticas. Peça a concessão uma única vez no painel/API administrativa.",
+        );
+      }
+      if (lead.doNotContact) {
+        throw new AuthorizationError("Lead marcado do_not_contact: primeira abordagem bloqueada.");
+      }
+      if (!isCodexAccessible(lead.classification, lead.codexAccessBlocked)) {
+        throw new AuthorizationError("Contato pessoal, não classificado ou bloqueado: abordagem não permitida.");
+      }
+      if (!canAutoReply(lead.classification, lead.contactAuthorized)) {
+        throw new AuthorizationError(
+          "Autorização do destinatário não registrada. Registre a autorização antes da primeira mensagem.",
+        );
+      }
+      if (lead.whatsappStatus === "invalid") {
+        throw new AuthorizationError("Número sem WhatsApp (inválido): primeira abordagem bloqueada.");
+      }
+      if (lead.whatsappStatus !== "available") {
+        throw new AuthorizationError(
+          "WhatsApp ainda não validado. Use whatsapp_validate_number e aguarde a verificação do worker antes de abordar.",
+        );
+      }
+
+      const priorOutbound = ctx.db
+        .select()
+        .from(messages)
+        .where(and(eq(messages.leadId, lead.id), eq(messages.direction, "outbound")))
+        .orderBy(desc(messages.createdAt))
+        .all();
+      const uncertain = priorOutbound.find((message) => message.status === "unknown");
+      if (uncertain) {
+        throw new BusinessRuleError(
+          "Existe um envio anterior com resultado incerto. Reconcilie com message_reconcile_send antes de nova abordagem.",
+          { messageId: uncertain.id },
+        );
+      }
+      const pending = priorOutbound.find((message) => ["queued", "sending"].includes(message.status));
+      if (pending) {
+        return { conversation: ensureConversation(lead.id, "whatsapp"), message: pending, task: null, existing: true };
+      }
+      if (priorOutbound.length > 0) {
+        throw new BusinessRuleError(
+          "Primeiro contato já realizado para este lead. Continue pela conversa existente (follow-up/negociação).",
+          { messageId: priorOutbound[0]!.id, status: priorOutbound[0]!.status },
+        );
+      }
+
+      const now = ctx.clock();
+      const sentLastHour = ctx.db
+        .select({ id: messages.id })
+        .from(messages)
+        .where(and(eq(messages.direction, "outbound"), gte(messages.createdAt, now - 3_600_000)))
+        .all().length;
+      if (sentLastHour >= autonomy.maxPerHour) {
+        throw new BusinessRuleError("Limite de abordagens por hora atingido.", {
+          maxPerHour: autonomy.maxPerHour,
+        });
+      }
+      const sentLastDay = ctx.db
+        .select({ id: messages.id })
+        .from(messages)
+        .where(and(eq(messages.direction, "outbound"), gte(messages.createdAt, now - 86_400_000)))
+        .all().length;
+      if (sentLastDay >= autonomy.maxPerDay) {
+        throw new BusinessRuleError("Limite de abordagens por dia atingido.", {
+          maxPerDay: autonomy.maxPerDay,
+        });
+      }
+
+      const conversation = ensureConversation(lead.id, "whatsapp");
+      if (conversation.status !== "open") {
+        throw new AuthorizationError(
+          `Conversa está ${conversation.status}: primeira abordagem bloqueada até retomada.`,
+        );
+      }
+
+      const queued = this.queueReply({
+        conversationId: conversation.id,
+        body: input.body,
+        ...(input.sentBy ? { sentBy: input.sentBy } : {}),
+      });
+      recordAudit(ctx, {
+        actor: input.sentBy ?? "codex",
+        action: "outreach.first_message_queued",
+        entityType: "message",
+        entityId: queued.message.id,
+        detail: { leadId: lead.id, conversationId: conversation.id, taskId: queued.task.id },
+      });
+      recordEvent(ctx, {
+        type: "outreach.first_message_queued",
+        entityType: "message",
+        entityId: queued.message.id,
+        payload: { leadId: lead.id, conversationId: conversation.id },
+      });
+      return { conversation, message: queued.message, task: queued.task, existing: false };
     },
 
     markMessageSent(messageId: string, externalId: string): MessageRow {
