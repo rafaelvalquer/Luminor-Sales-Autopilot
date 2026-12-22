@@ -7,7 +7,7 @@ Data: 2026-12-22. Regra: somente evidência real conta.
 
 | Item | Método | Evidência |
 | --- | --- | --- |
-| Suíte automatizada | `npm test` | 26 arquivos / 189 testes verdes |
+| Suíte automatizada | `npm test` | 32 arquivos / 244 testes verdes |
 | Tipos | `npm run typecheck` | sem erros |
 | Build Astro real de site | teste de integração | `index.html` + `obrigado/index.html` gerados |
 | 10 sites de referência | `npm run site:references` | 10/10 builds Astro reais |
@@ -21,12 +21,13 @@ Data: 2026-12-22. Regra: somente evidência real conta.
 | Separação demo/produção | tentativa real | produção recusada para artefato demo mesmo com negócio pago e domínio ativo |
 | PIX manual | testes de integração | pagamento informado não confirma; admin confirma com autorização |
 | Privacidade | testes | pessoais/não classificadas inacessíveis ao Codex |
+| Primeiro envio real de abordagem | worker + gateway real, no próprio número do Rafael | conversa criada, fila, envio, external id `true_269668279394491@lid_3EB0A9A687B4A56117AC77_out`, `ack 3` entregue (2026-12-22) |
 
 ## Homologação externa pendente
 
 | Item | Depende de | Estado |
 | --- | --- | --- |
-| Sessão real do WhatsApp (QR, envio, recebimento, comprovante) | Celular do Rafael + Chromium | QR autenticado em 2026-12-22 (sessão conectada); envio/recebimento com contatos autorizados pendente |
+| Sessão real do WhatsApp (QR, envio, recebimento, comprovante) | Celular do Rafael + Chromium | QR autenticado em 2026-12-22; envio real homologado no próprio número; recebimento de terceiro pendente |
 | Rotação do token Netlify | Rafael executar `npm run netlify:login` | Pendente |
 | Piloto real de 5 empresas | Autorização de produção + credenciais | Pendente |
 | Registro real de domínio + HTTPS | Registrador | Adiado |
@@ -35,7 +36,7 @@ Data: 2026-12-22. Regra: somente evidência real conta.
 
 ## Não declarado como homologado
 
-- Envio real de mensagens pelo WhatsApp (apenas canal fake nos testes).
+- Envio real para um terceiro autorizado e resposta inbound correspondente (o autoenvio de homologação não gera resposta de terceiro).
 - Recebimento real de PIX (confirmação é humana e não foi testada com dinheiro real).
 - Publicação definitiva em domínio de cliente.
 - Restauração de backup (procedimento existe, não foi executado em teste destrutivo).

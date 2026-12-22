@@ -60,7 +60,8 @@
 | Consulta real Overpass/Google Places | Rede e chave Google (opcional) | Pendente (adaptadores prontos e testados com HTTP injetado) |
 | Sessão real do WhatsApp (QR, recebimento, envio, comprovante) | Celular do Rafael + Chromium no Windows | QR autenticado em 2026-12-22 (sessão conectada); envio/recebimento com contatos autorizados pendente |
 | Campanha real de 30 conversas estabelecidas | Sessão WhatsApp + autorizações de contato + oportunidades reais | Pendente: código e testes prontos; nenhuma conversa real declarada |
-| Primeiro envio real de abordagem ao aparelho destinatário | Número de teste autorizado + sessão WhatsApp | Pendente: sessão conectada; nenhum número de teste autorizado disponível no ambiente |
+| Primeiro envio real de abordagem ao aparelho destinatário | Número de teste autorizado + sessão WhatsApp | ✅ Homologado em 2026-12-22 no próprio número do Rafael (`+5511****0795`): conversa criada, fila, worker, `sendMessage`, identificador externo e `ack 3` entregue. Sem terceiros contatados. |
+| Resposta inbound de outro aparelho e retomada da negociação | Segundo número/aparelho autorizado | Pendente: o autoenvio não gera resposta de terceiro |
 | Entrega/leitura real (ack) | Sessão WhatsApp real | Pendente: implementado no adaptador e testado com canal fake |
 | Recebimento PIX real e conferência bancária | Chave PIX já configurada localmente + operação do Rafael | Pendente de operação real |
 | Deploy real Netlify (demo) | Token Netlify | ✅ Homologado em 2026-12-22: `https://luminor-homolog-site-barbearia-exemplo-77d460.netlify.app` — HTTP 200, noindex, ambiente demo; produção recusada para artefato demo. Token deve ser rotacionado (exposto em conversa). |

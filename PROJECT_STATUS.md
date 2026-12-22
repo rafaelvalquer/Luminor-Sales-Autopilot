@@ -143,9 +143,14 @@
 - **Testes:** primeiro envio sem histórico inbound, idempotência após reinício, bloqueio sem
   autorização/WhatsApp validado/número inválido/DNC, recusa de duplicidade e de envio incerto,
   campanha avançando para aguardando após o envio real pelo worker fake, entrega/leitura.
-- **Pendente de homologação real:** o primeiro envio efetivo ao aparelho de um destinatário de teste
-  autorizado. A sessão está conectada, mas não há número de teste autorizado disponível no ambiente;
-  nenhum envio real foi declarado sem essa evidência.
+- **Homologação real do primeiro envio (2026-12-22):** executada no próprio número conectado do Rafael
+  (`+5511****0795`, sem contatar terceiros). O lead foi criado, o canal verificado pelo provedor como
+  disponível, a autorização operacional estava concedida, a conversa foi criada pelo sistema, a
+  mensagem entrou na fila, o worker a enviou e o provedor retornou o identificador externo
+  `true_269668279394491@lid_3EB0A9A687B4A56117AC77_out` com `ack 3` (entregue). Não houve erro.
+- **Ainda pendente:** resposta inbound de um segundo aparelho/conta autorizada e retomada da
+  negociação; o autoenvio não exercita mensagem recebida de terceiro. Nenhuma conversa comercial
+  real com cliente foi declarada.
 
 ### P8 - Netlify (núcleo implementado)
 - Cliente da API Netlify: criação de site, consulta, listagem, deploy por digest (upload só do necessário), polling, rollback, domínio próprio e SSL.
