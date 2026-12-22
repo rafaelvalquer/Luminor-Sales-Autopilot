@@ -250,6 +250,25 @@ describe("campanha comercial (funil orientado a conversas reais)", () => {
     expect(site.leadId).toBe(lead.id);
   });
 
+  it("sugere resposta honesta de identidade na caixa de retomada", () => {
+    const lead = ctx.services.leads.upsert({
+      companyName: "Cliente Perguntou Identidade",
+      phone: "11988886666",
+      source: "whatsapp_inbound",
+      classification: "business",
+      contactAuthorized: true,
+    });
+    ctx.services.conversations.ensureConversation(lead.id);
+    ctx.services.conversations.ingestInbound({ leadId: lead.id, externalId: "wamid.identity", body: "É você, Rafael?" });
+
+    const inbox = ctx.services.campaignRunner.negotiationInbox();
+    expect(inbox).toHaveLength(1);
+    expect(inbox[0]?.identityDisclosure?.kind).toBe("is_rafael");
+    expect(inbox[0]?.suggestedAction).toMatch(/identidade/i);
+    expect(inbox[0]?.suggestedAction).toMatch(/automa/i);
+    expect(inbox[0]?.suggestedAction).not.toMatch(/aqui é o Rafael/i);
+  });
+
   it("negotiation inbox agrega conversas comerciais não lidas", () => {
     const lead = ctx.services.leads.upsert({
       companyName: "Cliente Interessado",

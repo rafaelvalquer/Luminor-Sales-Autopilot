@@ -32,6 +32,7 @@ import {
   isHumanResponse,
   type ResponseKind,
 } from "../domain/response-classification.js";
+import { buildIdentityDisclosure } from "../domain/identity-disclosure.js";
 import {
   auditLog,
   brandProfiles,
@@ -1708,9 +1709,13 @@ export function createCampaignRunnerService(
           .reverse();
 
         let suggestedAction = "Ler o contexto e responder mantendo as regras comerciais.";
+        const lastInbound = [...recent].reverse().find((message) => message.direction === "inbound");
+        const identityDisclosure = lastInbound ? buildIdentityDisclosure(lastInbound.body) : null;
         if (lead.doNotContact) suggestedAction = "Respeitar opt-out: nenhuma resposta comercial.";
         else if (pendingHandoff) suggestedAction = "Transferência pendente: aguardar o Rafael; não responder comercialmente.";
-        else if (deal?.stage === "awaiting_balance") suggestedAction = "Saldo: confirmar aprovação e enviar instruções PIX do saldo.";
+        else if (identityDisclosure?.asked) {
+          suggestedAction = `Pergunta de identidade: responder com honestidade e leveza ("${identityDisclosure.suggestedReply}") e seguir o atendimento.`;
+        } else if (deal?.stage === "awaiting_balance") suggestedAction = "Saldo: confirmar aprovação e enviar instruções PIX do saldo.";
         else if (deal?.stage === "awaiting_payment") suggestedAction = "Acompanhar pagamento; se o cliente informar pagamento, registrar e transferir.";
         else if (!lead.contactAuthorized) suggestedAction = "Sem autorização de contato: não enviar abordagem.";
 
@@ -1725,6 +1730,7 @@ export function createCampaignRunnerService(
           dealId: deal?.id ?? null,
           demoUrl: site?.previewUrl ?? null,
           pendingHandoff: Boolean(pendingHandoff),
+          identityDisclosure: identityDisclosure?.asked ? identityDisclosure : null,
           recentMessages: recent.map((message) => ({
             direction: message.direction,
             body: message.body,

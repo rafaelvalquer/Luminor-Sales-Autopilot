@@ -123,8 +123,7 @@ describe("conversas e mensagens (integração SQLite)", () => {
     expect(context.contentTrustNote).toMatch(/não confiável/);
   });
 
-  it("filtra não lidas no SQL antes da paginação", () => {
-    const leadA = ctx.services.leads.upsert({ companyName: "A", source: "teste" });
+  it("filtra não lidas no SQL antes da paginação", () => {    const leadA = ctx.services.leads.upsert({ companyName: "A", source: "teste" });
     const leadB = ctx.services.leads.upsert({ companyName: "B", source: "teste" });
     const leadC = ctx.services.leads.upsert({ companyName: "C", source: "teste" });
     const convA = ctx.services.conversations.ingestInbound({ leadId: leadA.id, externalId: "a1", body: "A", receivedAt: 1_000 }).conversation;
@@ -137,6 +136,19 @@ describe("conversas e mensagens (integração SQLite)", () => {
     const rows = ctx.services.conversations.list({ onlyUnread: true, limit: 1 });
     expect(rows).toHaveLength(1);
     expect(rows[0]?.id).toBe(convA.id);
+  });
+
+  it("oferece resposta honesta quando o cliente pergunta se é o Rafael", () => {
+    const lead = createAuthorizedLead();
+    const inbound = ctx.services.conversations.ingestInbound({
+      leadId: lead.id,
+      externalId: "wamid.identity",
+      body: "Oi, é você, Rafael?",
+    });
+    const context = ctx.services.conversations.getContext({ conversationId: inbound.conversation.id });
+    expect(context.identityDisclosure?.kind).toBe("is_rafael");
+    expect(context.identityDisclosure?.suggestedReply).toMatch(/automa/i);
+    expect(context.identityDisclosure?.suggestedReply).not.toMatch(/(sou|aqui\s+[ée])\s+o\s+rafael/i);
   });
 
   it("cancela envios pendentes no handoff, na pausa, no opt-out e no DNC", () => {
