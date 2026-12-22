@@ -7,6 +7,7 @@ describe("Lead Score 0–100", () => {
       hasWebsite: false,
       hasPhone: true,
       hasWhatsApp: true,
+      whatsappValidated: true,
       hasGoogleBusiness: true,
       hasInstagram: true,
       segmentFit: "high",
@@ -38,9 +39,20 @@ describe("Lead Score 0–100", () => {
     expect(minimum.band).toBe("cold");
   });
 
+  it("distingue WhatsApp validado, apenas identificado e inválido", () => {
+    const base = { hasWebsite: false, hasPhone: true, hasWhatsApp: true };
+    const validated = scoreLead({ ...base, whatsappValidated: true });
+    const identified = scoreLead(base);
+    const invalid = scoreLead({ ...base, whatsappInvalid: true });
+    expect(validated.score).toBeGreaterThan(identified.score);
+    expect(identified.score).toBeGreaterThan(invalid.score);
+  });
+
   it("classifica em faixas hot/warm/cold", () => {
-    expect(scoreLead({ hasWebsite: false, hasPhone: true, hasWhatsApp: true, segmentFit: "high" }).band).toBe("hot");
-    const warm = scoreLead({ hasWebsite: true, websiteOutdated: true, hasPhone: true, hasWhatsApp: true });
+    expect(
+      scoreLead({ hasWebsite: false, hasPhone: true, hasWhatsApp: true, whatsappValidated: true, segmentFit: "high" }).band,
+    ).toBe("hot");
+    const warm = scoreLead({ hasWebsite: true, websiteOutdated: true, hasPhone: true, hasWhatsApp: true, whatsappValidated: true });
     expect(["warm", "hot"]).toContain(warm.band);
   });
 });

@@ -1,7 +1,7 @@
 # TEST_MATRIX.md
 
 **Execução:** `npm test` (Vitest) e `npm run typecheck`.
-**Último resultado:** 32 arquivos, 237 testes, todos passando (2026-12-22).
+**Último resultado:** 32 arquivos, 238 testes, todos passando (2026-12-22).
 
 ## Testes automatizados
 
@@ -10,7 +10,7 @@
 | `tests/unit/money.test.ts` | Unitário | Centavos inteiros, formatação BRL, parse, rejeição de float | ✅ |
 | `tests/unit/business-rules.test.ts` | Unitário | Preços oficiais, modalidades, desconto proibido, gating de publicação, renovação, configuração divergente recusada | ✅ |
 | `tests/unit/pipeline.test.ts` | Unitário | Transições válidas/inválidas de lead e negócio, estados terminais | ✅ |
-| `tests/unit/lead-score.test.ts` | Unitário | Score 0-100, breakdown, faixas hot/warm/cold | ✅ |
+| `tests/unit/lead-score.test.ts` | Unitário | Score 0-100, breakdown, faixas hot/warm/cold, WhatsApp validado x identificado x inválido | ✅ |
 | `tests/unit/untrusted-text.test.ts` | Segurança | Sanitização, truncamento, flags de injeção, empacotamento como dado | ✅ |
 | `tests/unit/opt-out.test.ts` | Segurança | Detecção de opt-out sem confundir recusa comercial | ✅ |
 | `tests/unit/phone.test.ts` | Unitário | Normalização E.164 BR e rejeição de inválidos | ✅ |

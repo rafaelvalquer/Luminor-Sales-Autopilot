@@ -92,10 +92,13 @@ function mergeNotes(current: string | null, incoming?: string): string | null {
 }
 
 function deriveSignals(lead: LeadRow, overrides: Partial<LeadSignals> = {}): LeadSignals {
+  const whatsappInvalid = lead.whatsappStatus === "invalid";
   return {
     hasWebsite: lead.hasWebsite,
     hasPhone: Boolean(lead.phoneE164),
-    hasWhatsApp: Boolean(lead.whatsappId),
+    hasWhatsApp: Boolean(lead.whatsappId) && !whatsappInvalid,
+    whatsappValidated: lead.whatsappStatus === "available",
+    whatsappInvalid,
     hasEmail: Boolean(lead.email),
     hasInstagram: Boolean(lead.instagramUrl),
     hasGoogleBusiness: Boolean(lead.googleBusinessUrl),

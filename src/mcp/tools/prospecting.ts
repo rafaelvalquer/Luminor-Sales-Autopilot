@@ -9,6 +9,8 @@ const signalsSchema = z
     websiteOutdated: z.boolean().optional(),
     hasPhone: z.boolean().optional(),
     hasWhatsApp: z.boolean().optional(),
+    whatsappValidated: z.boolean().optional(),
+    whatsappInvalid: z.boolean().optional(),
     hasEmail: z.boolean().optional(),
     hasInstagram: z.boolean().optional(),
     hasGoogleBusiness: z.boolean().optional(),

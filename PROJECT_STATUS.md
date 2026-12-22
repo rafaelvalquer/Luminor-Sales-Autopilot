@@ -2,7 +2,7 @@
 
 **Última atualização:** 2026-12-22 (prospecção ativa, funil de contatos reais e meta de conversas)
 **Fase atual:** P0–P3 concluídas; P4 parcial; P5 (núcleo) e P6 concluídas; núcleo de P9 implementado; P7/P15 em progresso (Brand Intelligence e Site Factory funcionais); P11/P13 com campanha orientada a conversas.
-**Qualidade:** `npm run typecheck` limpo; `npm test` com 32 arquivos e 237 testes passando; dashboard compila com `npm run build` em `dashboard/`.
+**Qualidade:** `npm run typecheck` limpo; `npm test` com 32 arquivos e 238 testes passando; dashboard compila com `npm run build` em `dashboard/`.
 
 ## Entregue
 

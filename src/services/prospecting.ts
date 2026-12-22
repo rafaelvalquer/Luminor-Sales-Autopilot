@@ -71,6 +71,8 @@ function buildSignals(company: ProspectCompany, analysis: WebsiteAnalysis | null
     ...(analysis ? { websiteOutdated: analysis.outdatedSignals.length > 0 || !analysis.reachable } : {}),
     hasPhone: Boolean(company.phone),
     hasWhatsApp: false, // nunca inferir WhatsApp sem evidência
+    whatsappValidated: false,
+    whatsappInvalid: false,
     hasInstagram: Boolean(company.instagramUrl),
     hasGoogleBusiness: company.source === "google_places",
     segmentFit: "high",

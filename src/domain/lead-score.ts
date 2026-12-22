@@ -10,6 +10,10 @@ export interface LeadSignals {
   websiteOutdated?: boolean;
   hasPhone: boolean;
   hasWhatsApp: boolean;
+  /** Canal efetivamente verificado no WhatsApp (distingue de "apenas identificado"). */
+  whatsappValidated?: boolean;
+  /** Número confirmado como inválido/sem WhatsApp. */
+  whatsappInvalid?: boolean;
   hasEmail?: boolean;
   hasInstagram?: boolean;
   hasGoogleBusiness?: boolean;
@@ -48,16 +52,27 @@ export function scoreLead(signals: LeadSignals): LeadScoreResult {
 
   factors.push({
     factor: "phone",
-    points: signals.hasPhone ? 15 : 0,
+    points: signals.hasPhone && !signals.whatsappInvalid ? 15 : 0,
     maxPoints: 15,
-    reason: signals.hasPhone ? "Telefone verificado." : "Sem telefone.",
+    reason: signals.whatsappInvalid
+      ? "Telefone identificado, mas sem WhatsApp válido."
+      : signals.hasPhone
+        ? "Telefone identificado."
+        : "Sem telefone.",
   });
 
+  const whatsappPoints = signals.whatsappInvalid ? 0 : signals.whatsappValidated ? 15 : signals.hasWhatsApp ? 8 : 0;
   factors.push({
     factor: "whatsapp",
-    points: signals.hasWhatsApp ? 15 : 0,
+    points: whatsappPoints,
     maxPoints: 15,
-    reason: signals.hasWhatsApp ? "WhatsApp identificado." : "WhatsApp não identificado.",
+    reason: signals.whatsappInvalid
+      ? "Número inválido no WhatsApp."
+      : signals.whatsappValidated
+        ? "WhatsApp validado no provedor."
+        : signals.hasWhatsApp
+          ? "WhatsApp identificado, ainda não validado."
+          : "WhatsApp não identificado.",
   });
 
   factors.push({
