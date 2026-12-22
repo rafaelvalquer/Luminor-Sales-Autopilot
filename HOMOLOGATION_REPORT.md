@@ -26,7 +26,7 @@ Data: 2026-12-22. Regra: somente evidência real conta.
 
 | Item | Depende de | Estado |
 | --- | --- | --- |
-| Sessão real do WhatsApp (QR, envio, recebimento, comprovante) | Celular do Rafael + Chromium | Bloqueado |
+| Sessão real do WhatsApp (QR, envio, recebimento, comprovante) | Celular do Rafael + Chromium | QR autenticado em 2026-12-22 (sessão conectada); envio/recebimento com contatos autorizados pendente |
 | Rotação do token Netlify | Rafael executar `npm run netlify:login` | Pendente |
 | Piloto real de 5 empresas | Autorização de produção + credenciais | Pendente |
 | Registro real de domínio + HTTPS | Registrador | Adiado |

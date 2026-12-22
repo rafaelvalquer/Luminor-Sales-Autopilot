@@ -2,7 +2,7 @@
 
 **Última atualização:** 2026-12-22 (revisão de escopo: PIX manual, sem gateway externo)
 **Fase atual:** P0–P3 concluídas; P4 parcial; P5 (núcleo) e P6 concluídas; núcleo de P9 implementado; P7/P15 em progresso (Brand Intelligence e Site Factory funcionais).
-**Qualidade:** `npm run typecheck` limpo; `npm test` com 26 arquivos e 189 testes passando; dashboard compila com `npm run build` em `dashboard/`.
+**Qualidade:** `npm run typecheck` limpo; `npm test` com 26 arquivos e 190 testes passando; dashboard compila com `npm run build` em `dashboard/`.
 
 ## Entregue
 
@@ -53,6 +53,8 @@
 - Worker de outbox consumindo `whatsapp.send_message` com revalidação de autorização/DNC/pausa/handoff, heartbeat de tarefa e marcação de enviado/falhou.
 - API operacional: status/start/stop do gateway (`x-operator-token`).
 - Homologação real pendente: sessão QR exige o celular do Rafael e Chromium instalado no Windows.
+- Sessão real autenticada em 2026-12-22 pelo QR local (`/connect/whatsapp`); envio/recebimento com contatos de teste ainda pendente.
+- Pesquisa real via Overpass bloqueada em 2026-12-22 por capacidade do servidor público (HTTP 502); o adaptador agora tenta múltiplos endpoints com backoff. Nenhuma empresa foi inventada.
 
 ### P6 - Prospecção real
 - Porta `ProspectingSource` com fontes autorizadas: OpenStreetMap/Overpass (real, sem chave) e Google Places (adaptador pronto; exige `GOOGLE_PLACES_API_KEY`).
@@ -140,7 +142,7 @@
 
 | Dependência | Necessário para | Estado |
 | --- | --- | --- |
-| Sessão WhatsApp (celular do Rafael) | P5, contatos reais | Pendente |
+| Sessão WhatsApp (celular do Rafael) | P5, contatos reais | ✅ Autenticada em 2026-12-22 (status connected); envio/recebimento com contatos autorizados pendente |
 | `NETLIFY_AUTH_TOKEN` | P8, publicação | Pendente (use `npm run netlify:login`) |
 | Credenciais do registrador de domínio | P10 | Pendente |
 | Interface do dashboard | confirmação visual das ações administrativas | Pendente (API já pronta) |

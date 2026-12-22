@@ -1,7 +1,7 @@
 # TEST_MATRIX.md
 
 **Execução:** `npm test` (Vitest) e `npm run typecheck`.
-**Último resultado:** 26 arquivos, 189 testes, todos passando (2026-12-22).
+**Último resultado:** 26 arquivos, 190 testes, todos passando (2026-12-22).
 
 ## Testes automatizados
 
@@ -23,7 +23,7 @@
 | `tests/integration/whatsapp.test.ts` | Integração | Ingestão inbound, dedupe, grupo, mídia, worker de envio, revalidação, falha temporária/definitiva, resultado incerto com reconciliação, interrupção durante envio, pausa global (canal fake) | ✅ |
 | `tests/integration/privacy.test.ts` | Segurança | Contato desconhecido não vira lead autorizado; não classificadas/pessoais ocultas do Codex; classificação business libera; bloqueio administrativo; resposta automática negada | ✅ |
 | `tests/integration/campaign-runner.test.ts` | Integração | Playbook, início de campanha, vínculo/dedupe de leads, checkpoint sem evidência recusado, salto de estágio recusado, avanço com histórico, evidência anterior à campanha recusada, fila exata/paginação, exclusão de atendimento humano, bloqueio/retomada, auditoria PIX, encerramento perdido, caixa de retomada | ✅ |
-| `tests/unit/prospecting-sources.test.ts` | Unitário | Mapeamento de segmentos OSM, consulta Overpass, parsing/dedupe, Google Places (corpo, parsing, chave, headers) | ✅ |
+| `tests/unit/prospecting-sources.test.ts` | Unitário | Mapeamento de segmentos OSM, consulta Overpass, parsing/dedupe, fallback entre endpoints, Google Places (corpo, parsing, chave, headers) | ✅ |
 | `tests/unit/website-analyzer.test.ts` | Segurança/Unitário | Bloqueio SSRF, site moderno/antigo, redirect privado, falha de rede, limite de HTML | ✅ |
 | `tests/integration/prospecting.test.ts` | Integração | Busca com fonte fake, análise de presença, score, duplicidade, registro em lote/dedupe, fonte desconhecida | ✅ |
 | `tests/integration/brand-intelligence.test.ts` | Integração | Perfil versionado, validação, contraste, avisos de confiança/fotos, lead inexistente | ✅ |
@@ -52,7 +52,7 @@
 | Item | Depende de | Estado |
 | --- | --- | --- |
 | Consulta real Overpass/Google Places | Rede e chave Google (opcional) | Pendente (adaptadores prontos e testados com HTTP injetado) |
-| Sessão real do WhatsApp (QR, recebimento, envio, comprovante) | Celular do Rafael + Chromium no Windows | Pendente (código e adaptador prontos) |
+| Sessão real do WhatsApp (QR, recebimento, envio, comprovante) | Celular do Rafael + Chromium no Windows | QR autenticado em 2026-12-22 (sessão conectada); envio/recebimento com contatos autorizados pendente |
 | Recebimento PIX real e conferência bancária | Chave PIX já configurada localmente + operação do Rafael | Pendente de operação real |
 | Deploy real Netlify (demo) | Token Netlify | ✅ Homologado em 2026-12-22: `https://luminor-homolog-site-barbearia-exemplo-77d460.netlify.app` — HTTP 200, noindex, ambiente demo; produção recusada para artefato demo. Token deve ser rotacionado (exposto em conversa). |
 | Registro de domínio real | Registrador + autorização | Pendente |

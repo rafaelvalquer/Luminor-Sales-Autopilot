@@ -68,9 +68,30 @@ describe("fonte Overpass/OpenStreetMap", () => {
     expect(String(calls[0]?.init?.body)).toContain("data=");
   });
 
+  it("faz fallback entre endpoints Overpass", async () => {
+    const calls: string[] = [];
+    const fetchImpl = (async (url: string | URL | Request) => {
+      calls.push(String(url));
+      if (String(url).includes("primary")) return new Response("sobrecarga", { status: 502 });
+      return new Response(JSON.stringify({ elements: [{ type: "node", id: 1, tags: { name: "Empresa X" } }] }), {
+        status: 200,
+      });
+    }) as typeof fetch;
+
+    const source = createOverpassProspectingSource({
+      fetchImpl,
+      endpoints: ["https://primary.test", "https://fallback.test"],
+      maxAttemptsPerEndpoint: 1,
+      sleep: async () => {},
+    });
+    const companies = await source.search({ city: "X", segment: "barbearia", limit: 5 });
+    expect(companies[0]?.companyName).toBe("Empresa X");
+    expect(calls).toEqual(["https://primary.test", "https://fallback.test"]);
+  });
+
   it("propaga erro HTTP", async () => {
     const fetchImpl = (async () => new Response("erro", { status: 500 })) as typeof fetch;
-    const source = createOverpassProspectingSource({ fetchImpl });
+    const source = createOverpassProspectingSource({ fetchImpl, maxAttemptsPerEndpoint: 1 });
     await expect(source.search({ city: "X", segment: "y", limit: 1 })).rejects.toThrow(/HTTP 500/);
   });
 });

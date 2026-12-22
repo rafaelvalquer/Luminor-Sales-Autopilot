@@ -25,6 +25,7 @@ const SEGMENT_TAGS: Record<string, string> = {
   academia: '["leisure"="fitness_centre"]',
   salao: '["shop"="hairdresser"]',
   cabeleireiro: '["shop"="hairdresser"]',
+  barbearia: '["shop"="hairdresser"]',
   pet: '["shop"="pet"]',
   petshop: '["shop"="pet"]',
   mercado: '["shop"="supermarket"]',
@@ -120,15 +121,25 @@ export function parseOverpassElements(
 export interface OverpassOptions {
   fetchImpl?: typeof fetch;
   endpoint?: string;
+  /** Endpoints tentados em ordem (fallback). */
+  endpoints?: string[];
   userAgent?: string;
   timeoutMs?: number;
+  maxAttemptsPerEndpoint?: number;
+  backoffMs?: number;
+  sleep?: (ms: number) => Promise<void>;
 }
 
 export function createOverpassProspectingSource(options: OverpassOptions = {}): ProspectingSource {
   const fetchImpl = options.fetchImpl ?? fetch;
-  const endpoint = options.endpoint ?? DEFAULT_ENDPOINT;
+  const endpoints =
+    options.endpoints ??
+    [options.endpoint ?? DEFAULT_ENDPOINT, "https://overpass.kumi.systems/api/interpreter"];
   const userAgent = options.userAgent ?? DEFAULT_USER_AGENT;
   const timeoutMs = options.timeoutMs ?? 30_000;
+  const maxAttemptsPerEndpoint = options.maxAttemptsPerEndpoint ?? 2;
+  const backoffMs = options.backoffMs ?? 2_000;
+  const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolvePromise) => setTimeout(resolvePromise, ms)));
 
   return {
     id: "overpass",
@@ -136,20 +147,39 @@ export function createOverpassProspectingSource(options: OverpassOptions = {}): 
     requiresNetwork: true,
     async search(query: ProspectQuery): Promise<ProspectCompany[]> {
       const overpassQuery = buildOverpassQuery(query);
-      const response = await fetchImpl(endpoint, {
-        method: "POST",
-        headers: {
-          "content-type": "application/x-www-form-urlencoded",
-          "user-agent": userAgent,
-        },
-        body: new URLSearchParams({ data: overpassQuery }).toString(),
-        signal: AbortSignal.timeout(timeoutMs),
-      });
-      if (!response.ok) {
-        throw new ExternalServiceError("overpass", `HTTP ${response.status} na consulta de prospecção.`);
+      let lastError: unknown = null;
+
+      for (const endpoint of endpoints) {
+        for (let attempt = 1; attempt <= maxAttemptsPerEndpoint; attempt += 1) {
+          try {
+            const response = await fetchImpl(endpoint, {
+              method: "POST",
+              headers: {
+                "content-type": "application/x-www-form-urlencoded",
+                "user-agent": userAgent,
+              },
+              body: new URLSearchParams({ data: overpassQuery }).toString(),
+              signal: AbortSignal.timeout(timeoutMs),
+            });
+            if (!response.ok) {
+              lastError = new ExternalServiceError(
+                "overpass",
+                `HTTP ${response.status} em ${endpoint} na consulta de prospecção.`,
+              );
+            } else {
+              const payload = (await response.json()) as unknown;
+              return parseOverpassElements(payload, query);
+            }
+          } catch (error) {
+            lastError = error;
+          }
+          if (attempt < maxAttemptsPerEndpoint) await sleep(backoffMs * 2 ** (attempt - 1));
+        }
       }
-      const payload = (await response.json()) as unknown;
-      return parseOverpassElements(payload, query);
+
+      throw lastError instanceof Error
+        ? lastError
+        : new ExternalServiceError("overpass", "Todas as fontes Overpass falharam.");
     },
   };
 }
