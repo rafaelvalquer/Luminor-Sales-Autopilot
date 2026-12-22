@@ -1,8 +1,8 @@
 # PROJECT_STATUS.md
 
 **Última atualização:** 2026-12-22 (revisão de escopo: PIX manual, sem gateway externo)
-**Fase atual:** P0–P3 concluídas; P4 parcial; núcleo de P9 (financeiro manual + transferência humana) implementado.
-**Qualidade:** `npm run typecheck` limpo; `npm test` com 14 arquivos e 100 testes passando.
+**Fase atual:** P0–P3 concluídas; P4 parcial; P5 (núcleo) e P6 concluídas; núcleo de P9 implementado.
+**Qualidade:** `npm run typecheck` limpo; `npm test` com 17 arquivos e 122 testes passando.
 
 ## Entregue
 
@@ -54,14 +54,20 @@
 - API operacional: status/start/stop do gateway (`x-operator-token`).
 - Homologação real pendente: sessão QR exige o celular do Rafael e Chromium instalado no Windows.
 
+### P6 - Prospecção real
+- Porta `ProspectingSource` com fontes autorizadas: OpenStreetMap/Overpass (real, sem chave) e Google Places (adaptador pronto; exige `GOOGLE_PLACES_API_KEY`).
+- Ferramentas MCP: `prospect_sources_list`, `prospect_search`, `prospect_analyze_website`, `prospect_register`.
+- Análise de presença digital com bloqueio de SSRF, limite de HTML e conteúdo tratado como não confiável.
+- Lead Score e deduplicação integrados; registro em lote de até 30 candidatos, sem consentimento automático de contato.
+- Testes com HTTP injetado (sem rede) cobrindo consulta, parsing, análise e registro.
+
 ## Próximos passos
 
-1. **P6 - Prospecção real**: porta `ProspectingSource`, fontes autorizadas (ex.: Overpass/OpenStreetMap, Google Places mediante chave), análise de presença digital, evidências e deduplicação.
-2. **P7 - Site Factory**: Astro + Tailwind, Brand Intelligence, 10 famílias de layout, 50+ componentes.
-3. **P8 - Netlify**: deploy preview/staging/produção, rollback, domínio, HTTPS.
-4. **P10 - Domínios**: integração real de registrador e renovação.
-5. **P12 - Dashboard React**: telas de confirmação manual, transferências, CRM, WhatsApp e configurações.
-6. **P16-P19**: E2E, instalador, homologação assistida.
+1. **P7 - Site Factory**: Astro + Tailwind, Brand Intelligence, 10 famílias de layout, 50+ componentes, build e testes de responsividade.
+2. **P8 - Netlify**: deploy preview/staging/produção, rollback, domínio, HTTPS.
+3. **P10 - Domínios**: integração real de registrador e renovação.
+4. **P12 - Dashboard React**: telas de confirmação manual, transferências, CRM, WhatsApp, prospecção e configurações.
+5. **P16-P19**: E2E, instalador, homologação assistida.
 
 ## Bloqueios externos (registrados)
 

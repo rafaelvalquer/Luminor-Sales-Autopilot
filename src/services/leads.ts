@@ -141,6 +141,31 @@ export function createLeadService(
       );
     },
 
+    /** Detecta duplicidade antes de registrar uma oportunidade. */
+    findDuplicate(input: {
+      phone?: string | null;
+      websiteUrl?: string | null;
+      companyName: string;
+      city?: string | null;
+    }): LeadRow | null {
+      const phone = normalizePhoneE164BR(input.phone ?? null);
+      if (phone) {
+        const byPhone = ctx.db
+          .select()
+          .from(leads)
+          .where(or(eq(leads.phoneE164, phone), eq(leads.whatsappId, phone)))
+          .get();
+        if (byPhone) return byPhone;
+      }
+      const key = buildLeadDedupeKey({
+        phone,
+        websiteUrl: input.websiteUrl,
+        companyName: input.companyName,
+        city: input.city,
+      });
+      return ctx.db.select().from(leads).where(eq(leads.dedupeKey, key)).get() ?? null;
+    },
+
     upsert(input: UpsertLeadInput): LeadRow {
       if (!input.companyName?.trim()) throw new ValidationError("companyName é obrigatório");
       if (!input.source?.trim()) throw new ValidationError("source é obrigatório");

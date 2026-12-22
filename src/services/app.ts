@@ -8,8 +8,12 @@ import { createDomainService } from "./domains.js";
 import { createHandoffService } from "./handoffs.js";
 import { createLeadService } from "./leads.js";
 import { createPaymentService } from "./payments.js";
+import { createProspectingService } from "./prospecting.js";
 import { createSettingsService, type PixKeyType } from "./settings.js";
 import { createTaskService } from "./tasks.js";
+import { createOverpassProspectingSource } from "../integrations/prospecting/overpass-source.js";
+import { createWebsiteAnalyzer } from "../integrations/prospecting/website-analyzer.js";
+import type { ProspectingSource } from "../integrations/prospecting/source.js";
 
 export interface CreateServicesOptions {
   db: Db;
@@ -17,6 +21,8 @@ export interface CreateServicesOptions {
   automationPausedByDefault?: boolean;
   pixKeyType?: PixKeyType;
   pixKey?: string;
+  prospectingSources?: ProspectingSource[];
+  websiteFetch?: typeof fetch;
 }
 
 /**
@@ -34,6 +40,11 @@ export function createServices(options: CreateServicesOptions) {
   });
   const handoffs = createHandoffService(ctx, { conversations });
   const leads = createLeadService(ctx, { conversations });
+  const prospecting = createProspectingService(ctx, {
+    leads,
+    sources: options.prospectingSources ?? [createOverpassProspectingSource()],
+    analyzer: createWebsiteAnalyzer(options.websiteFetch ? { fetchImpl: options.websiteFetch } : {}),
+  });
   return {
     ctx,
     tasks,
@@ -44,6 +55,7 @@ export function createServices(options: CreateServicesOptions) {
     handoffs,
     payments: createPaymentService(ctx, { tasks, handoffs, settings }),
     domains: createDomainService(ctx),
+    prospecting,
     settings,
   };
 }

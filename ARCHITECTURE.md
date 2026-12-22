@@ -103,6 +103,19 @@ Codex → message_queue_reply → messages(status queued) + task whatsapp.send_m
 - Grupos são ignorados. Sem mecanismos de evasão ou disparo em massa.
 - QR/status disponíveis na API operacional; homologação real depende do celular do Rafael.
 
+## Prospecção
+
+```
+Codex → prospect_search → ProspectingSource (OSM/Overpass ou Google Places)
+      → análise do site público (HTTP, SSRF bloqueado, HTML como dado)
+      → Lead Score + deduplicação
+      → prospect_register → leads (SQLite; consentimento NÃO é automático)
+```
+
+- Fontes são portas (`ProspectingSource`): OSM/Overpass é real e sem chave; Google Places exige chave.
+- A análise de site segue no máximo 3 redirecionamentos, sempre revalidando o host (bloqueia locais/privados).
+- `prospect_search` é somente leitura; o registro é decisão explícita do Codex.
+
 ## Segurança de conteúdo não confiável
 
 Mensagens recebidas, páginas web e materiais do cliente são tratados como dados:

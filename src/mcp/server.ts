@@ -4,6 +4,7 @@ import { registerCampaignTools } from "./tools/campaigns.js";
 import { registerConversationTools } from "./tools/conversations.js";
 import { registerLeadTools } from "./tools/leads.js";
 import { registerOpsTools } from "./tools/ops.js";
+import { registerProspectingTools } from "./tools/prospecting.js";
 import { registerSystemTools } from "./tools/system.js";
 
 export interface McpServerDeps {
@@ -23,6 +24,7 @@ export function createMcpServer(deps: McpServerDeps): McpServer {
   registerSystemTools(server, deps.services);
   registerCampaignTools(server, deps.services);
   registerLeadTools(server, deps.services);
+  registerProspectingTools(server, deps.services);
   registerConversationTools(server, deps.services);
   registerOpsTools(server, deps.services);
   return server;

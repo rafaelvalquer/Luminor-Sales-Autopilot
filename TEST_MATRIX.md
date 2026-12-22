@@ -1,7 +1,7 @@
 # TEST_MATRIX.md
 
 **Execução:** `npm test` (Vitest) e `npm run typecheck`.
-**Último resultado:** 14 arquivos, 100 testes, todos passando (2026-12-22).
+**Último resultado:** 17 arquivos, 122 testes, todos passando (2026-12-22).
 
 ## Testes automatizados
 
@@ -21,6 +21,9 @@
 | `tests/integration/mcp.test.ts` | Integração | Ferramentas expostas, ausência de ferramentas de confirmação/admin, chamadas reais em memória, erro estruturado | ✅ |
 | `tests/integration/api.test.ts` | Integração | Health, autenticação operacional x administrativa, pausa/retomada, configuração PIX, confirmação manual via endpoint admin, assumir/devolver atendimento, 503 sem token | ✅ |
 | `tests/integration/whatsapp.test.ts` | Integração | Ingestão inbound (lead/conversa/histórico), dedupe, grupo ignorado, mídia salva, worker de envio, revalidação, falha com retry e pausa global (canal fake, sem rede) | ✅ |
+| `tests/unit/prospecting-sources.test.ts` | Unitário | Mapeamento de segmentos OSM, consulta Overpass, parsing/dedupe, Google Places (corpo, parsing, chave, headers) | ✅ |
+| `tests/unit/website-analyzer.test.ts` | Segurança/Unitário | Bloqueio SSRF, site moderno/antigo, redirect privado, falha de rede, limite de HTML | ✅ |
+| `tests/integration/prospecting.test.ts` | Integração | Busca com fonte fake, análise de presença, score, duplicidade, registro em lote/dedupe, fonte desconhecida | ✅ |
 
 ## Segurança coberta por teste
 
@@ -39,6 +42,7 @@
 
 | Item | Depende de | Estado |
 | --- | --- | --- |
+| Consulta real Overpass/Google Places | Rede e chave Google (opcional) | Pendente (adaptadores prontos e testados com HTTP injetado) |
 | Sessão real do WhatsApp (QR, recebimento, envio, comprovante) | Celular do Rafael + Chromium no Windows | Pendente (código e adaptador prontos) |
 | Recebimento PIX real e conferência bancária | Chave PIX já configurada localmente + operação do Rafael | Pendente de operação real |
 | Deploy real Netlify | Token Netlify | Pendente |

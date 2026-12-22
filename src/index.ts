@@ -2,6 +2,7 @@ import "dotenv/config";
 import { buildApiServer } from "./api/server.js";
 import { loadEnv } from "./config/env.js";
 import { openDatabase } from "./db/client.js";
+import { createDefaultProspectingSources } from "./integrations/prospecting/defaults.js";
 import { createWhatsAppRuntime } from "./integrations/whatsapp/runtime.js";
 import { createLogger } from "./logger.js";
 import { createServices } from "./services/app.js";
@@ -14,6 +15,10 @@ const services = createServices({
   automationPausedByDefault: env.LUMINOR_AUTOMATION_PAUSED,
   pixKeyType: env.PIX_KEY_TYPE,
   ...(env.PIX_KEY ? { pixKey: env.PIX_KEY } : {}),
+  prospectingSources: createDefaultProspectingSources({
+    ...(env.GOOGLE_PLACES_API_KEY ? { googlePlacesApiKey: env.GOOGLE_PLACES_API_KEY } : {}),
+    ...(env.PROSPECT_USER_AGENT ? { userAgent: env.PROSPECT_USER_AGENT } : {}),
+  }),
 });
 const whatsapp = env.WHATSAPP_ENABLED ? createWhatsAppRuntime({ services, logger, env }) : undefined;
 

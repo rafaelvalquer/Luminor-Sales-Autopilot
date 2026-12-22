@@ -30,6 +30,8 @@ const EnvSchema = z.object({
   ANNUAL_RENEWAL_CENTS: z.coerce.number().int().positive().default(9_900),
 
   NETLIFY_AUTH_TOKEN: z.string().optional(),
+  GOOGLE_PLACES_API_KEY: z.string().optional(),
+  PROSPECT_USER_AGENT: z.string().optional(),
   WHATSAPP_SESSION_PATH: z.string().default("data/whatsapp-session"),
   WHATSAPP_ENABLED: z
     .enum(["true", "false"])

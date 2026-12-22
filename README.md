@@ -34,8 +34,10 @@ Instalação automatizada: `powershell -ExecutionPolicy Bypass -File .\scripts\i
 
 ## Estado atual
 
-Fases **P0–P3 concluídas** e **P4 iniciada**. O que existe é código real e testado: domínio
-comercial, 14 tabelas, fila de tarefas, 30 ferramentas MCP, API base com pausa geral.
+Fases **P0–P3 concluídas**, **P4 base**, **P5 (WhatsApp, núcleo)**, **P6 (prospecção real)** e o
+núcleo financeiro **PIX manual** implementados. Código real e testado: domínio comercial,
+persistência SQLite, fila de tarefas com lease, 42 ferramentas MCP, gateway WhatsApp com outbox,
+prospecção em fontes autorizadas e API operacional/administrativa.
 Ainda pendentes: dashboard React, Site Factory, adaptador Netlify e registro real de domínios.
 
 Detalhes e bloqueios externos em `PROJECT_STATUS.md` e `MASTER_DEVELOPMENT_PLAN.md`.

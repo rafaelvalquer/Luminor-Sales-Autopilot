@@ -39,6 +39,8 @@ describe("servidor MCP (transporte em memória)", () => {
         "business_rules_get",
         "lead_upsert",
         "lead_list",
+        "prospect_search",
+        "prospect_register",
         "message_queue_reply",
         "deal_transition",
         "payment_conditions_get",

@@ -43,6 +43,8 @@ npm test
 | `PIX_KEY_TYPE` / `PIX_KEY` | chave PIX (painel ou `.env`; nunca versionar) | `PHONE` / vazio |
 | `SITE_PRICE_CENTS` / `INITIAL_PAYMENT_CENTS` / `FINAL_PAYMENT_CENTS` / `ANNUAL_RENEWAL_CENTS` | tabela oficial; valores divergentes impedem iniciar | 29700 / 14850 / 14850 / 9900 |
 | `NETLIFY_AUTH_TOKEN` | hospedagem (fase P8) | vazio |
+| `GOOGLE_PLACES_API_KEY` | fonte de prospecção Google Places (opcional) | vazio |
+| `PROSPECT_USER_AGENT` | identificação nas consultas Overpass | `LuminorSalesAutopilot/0.1` |
 | `WHATSAPP_ENABLED` | sobe o gateway WhatsApp junto da API | `false` |
 | `WHATSAPP_CHROMIUM_PATH` | Chrome/Chromium usado pelo puppeteer | vazio |
 | `WHATSAPP_SESSION_PATH` / `WHATSAPP_MEDIA_PATH` | sessão e mídias recebidas (fora do git) | `data/...` |
@@ -102,6 +104,15 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:4780/internal/automation/pa
 - Devolver ao Codex: `POST /internal/admin/conversations/:conversationId/return-to-codex`.
 - Saldo: `POST /internal/admin/deals/:dealId/balance-payment`.
 - Transferências pendentes: `GET /internal/admin/handoffs`.
+
+## Prospecção de leads
+
+- Fontes autorizadas: OpenStreetMap/Overpass (padrão, sem chave) e Google Places (com `GOOGLE_PLACES_API_KEY`).
+- Ferramentas MCP: `prospect_sources_list`, `prospect_search`, `prospect_analyze_website`, `prospect_register`.
+- `prospect_search` não grava: revise score, presença digital e duplicidade antes de registrar.
+- `prospect_register` grava até 30 candidatos e **não** registra consentimento de contato automaticamente.
+- A análise de site bloqueia hosts locais/privados (SSRF) e trata HTML como dado não confiável.
+- Use uma consulta Overpass por vez e mantenha o User-Agent identificado (uso educado da API pública).
 
 ## WhatsApp (gateway local)
 

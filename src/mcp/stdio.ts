@@ -3,6 +3,7 @@ import "dotenv/config";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { loadEnv } from "../config/env.js";
 import { openDatabase } from "../db/client.js";
+import { createDefaultProspectingSources } from "../integrations/prospecting/defaults.js";
 import { createServices } from "../services/app.js";
 import { createMcpServer } from "./server.js";
 
@@ -17,6 +18,10 @@ const services = createServices({
   automationPausedByDefault: env.LUMINOR_AUTOMATION_PAUSED,
   pixKeyType: env.PIX_KEY_TYPE,
   ...(env.PIX_KEY ? { pixKey: env.PIX_KEY } : {}),
+  prospectingSources: createDefaultProspectingSources({
+    ...(env.GOOGLE_PLACES_API_KEY ? { googlePlacesApiKey: env.GOOGLE_PLACES_API_KEY } : {}),
+    ...(env.PROSPECT_USER_AGENT ? { userAgent: env.PROSPECT_USER_AGENT } : {}),
+  }),
 });
 const server = createMcpServer({ services });
 const transport = new StdioServerTransport();
