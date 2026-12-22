@@ -109,16 +109,7 @@ export function evaluateOutreachEligibility(context: OutreachPolicyContext): Out
 const isFirstContact =
   context.action === "initiate_outreach";
 
-if (!contact.recipientAuthorized) {
-  return decision(
-    context,
-    false,
-    "recipient_authorization_missing",
-    isFirstContact
-      ? "Primeira abordagem sem autorização do destinatário."
-      : "Comunicação não autorizada."
-  );
-}
+
   if (!contact.phone) {
     return decision(context, false, "no_phone", "Lead sem telefone comercial válido.");
   }
