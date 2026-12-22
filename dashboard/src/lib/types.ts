@@ -73,6 +73,7 @@ export interface Overview {
   sitesPublished: number;
   contactsMade: number;
   responsesReceived: number;
+  conversationsEstablished: number;
   negotiationsInProgress: number;
   reportedPayments: number;
   salesConfirmed: number;
@@ -84,6 +85,22 @@ export interface Overview {
   recentActivity: Array<{ id: string; actor: string; action: string; entityType: string | null; entityId: string | null; createdAt: number }>;
 }
 
+export interface CampaignGoalStatus {
+  goal: number;
+  established: number;
+  remaining: number;
+  awaitingResponse: number;
+  inProgress: number;
+  discarded: number;
+  refused: number;
+  invalidContacts: number;
+  goalReached: boolean;
+  shouldSearchMore: boolean;
+  shouldProcessResponses: boolean;
+  outcome: string;
+  recommendation: string;
+}
+
 export interface CampaignProgress {
   campaign: {
     id: string;
@@ -92,8 +109,19 @@ export interface CampaignProgress {
     targetCity: string | null;
     targetSegment: string | null;
     goalLeads: number;
+    goalConversations: number;
+    outcome: string | null;
+    outcomeReason: string | null;
   };
+  goal: CampaignGoalStatus;
+  goalConversations: number;
   goalLeads: number;
+  established: number;
+  remaining: number;
+  awaitingResponse: number;
+  discarded: number;
+  refused: number;
+  invalidContacts: number;
   total: number;
   active: number;
   won: number;
@@ -101,6 +129,57 @@ export interface CampaignProgress {
   blocked: number;
   waitingHuman: number;
   blockedLeads: Array<{ leadId: string; stage: string; reason: string }>;
+  counts: Record<string, number>;
+  limits: {
+    limits: Record<string, number>;
+    usage: Record<string, number>;
+    reached: Array<{ limit: string; used: number; max: number }>;
+    exhausted: boolean;
+  };
+}
+
+export interface CampaignReport {
+  goal: CampaignGoalStatus;
+  prospecting: {
+    companiesResearched: number;
+    companiesQualified: number;
+    duplicates: number;
+    skipped: number;
+    registeredInCrm: number;
+    phonesFound: number;
+    whatsappAvailable: number;
+    whatsappInvalid: number;
+    authorizedContacts: number;
+    batches: number;
+  };
+  contact: {
+    messagesSent: number;
+    messagesDelivered: number;
+    messagesRead: number;
+    messagesFailed: number;
+    leadsContacted: number;
+    humanResponses: number;
+    automaticResponses: number;
+    responseRate: number | null;
+  };
+  conversations: { established: number; awaitingResponse: number; humanResponseLeads: number; conversionRate: number | null };
+  negotiation: {
+    open: number;
+    proposalAccepted: number;
+    pixSent: number;
+    paymentsReported: number;
+    awaitingConfirmation: number;
+    refusals: number;
+    invalidContacts: number;
+    discarded: number;
+  };
+  sales: {
+    confirmed: number;
+    dealsDelivered: number;
+    potentialRevenueCents: number;
+    confirmedRevenueCents: number;
+  };
+  sites: { developed: number; published: number };
   counts: Record<string, number>;
 }
 

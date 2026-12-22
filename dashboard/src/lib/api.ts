@@ -54,6 +54,7 @@ import type {
   AwaitingPayment,
   BackupEntry,
   CampaignProgress,
+  CampaignReport,
   Conversation,
   ConversationContext,
   Diagnostics,
@@ -88,6 +89,8 @@ export const api = {
   leads: (tokens: Tokens, filters: { search?: string; status?: string; classification?: string; limit?: number } = {}) =>
     request<Lead[]>(`/internal/admin/leads${queryString(filters)}`, tokens),
   campaigns: (tokens: Tokens) => request<CampaignProgress[]>("/internal/admin/campaigns", tokens),
+  campaignReport: (tokens: Tokens, campaignId: string) =>
+    request<CampaignReport>(`/internal/admin/campaigns/${campaignId}/report`, tokens),
   setCampaignStatus: (tokens: Tokens, campaignId: string, status: string) =>
     request<unknown>(`/internal/admin/campaigns/${campaignId}/status`, tokens, { method: "POST", body: { status } }),
   conversations: (tokens: Tokens) => request<Conversation[]>("/internal/admin/conversations", tokens),

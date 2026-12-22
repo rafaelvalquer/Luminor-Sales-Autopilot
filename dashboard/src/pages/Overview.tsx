@@ -19,6 +19,12 @@ export function Overview() {
         <Metric label="Campanhas ativas" value={data.activeCampaigns} tone="brand" />
         <Metric label="Sites criados" value={data.sitesCreated} hint={`${data.sitesPublished} publicados`} />
         <Metric label="Contatos realizados" value={data.contactsMade} hint={`${data.responsesReceived} respostas`} />
+        <Metric
+          label="Conversas estabelecidas"
+          value={data.conversationsEstablished}
+          tone="brand"
+          hint="Meta real de campanha"
+        />
         <Metric label="Negociações" value={data.negotiationsInProgress} hint="Negócios abertos" />
         <Metric label="Pagamentos informados" value={data.reportedPayments} tone={data.reportedPayments > 0 ? "warn" : "default"} />
         <Metric label="Vendas confirmadas" value={data.salesConfirmed} tone="good" />
