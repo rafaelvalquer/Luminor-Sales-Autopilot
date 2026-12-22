@@ -29,6 +29,10 @@ hospedagem. Ativos a proteger:
 ## Autorização e limites de envio
 
 - Envio outbound exige: autorização de contato registrada, ausência de `do_not_contact`, conversa aberta.
+- O Codex só acessa contatos comerciais classificados (`business`/`existing_client`) e não bloqueados.
+- Classificação de contato (`unclassified`, `personal`), bloqueio de acesso e renovação de consentimento são ações administrativas.
+- Conversas pessoais ou não classificadas não são expostas ao Codex nem respondidas automaticamente.
+- Resultado de envio incerto não é repetido: a mensagem fica `unknown` até reconciliação com o histórico do WhatsApp.
 - Opt-out detectado → `do_not_contact` imediato, conversa pausada, envio bloqueado.
 - Reautorização de DNC só com intervenção humana auditada.
 - Não há mecanismos de evasão de bloqueio, disparo em massa não solicitado ou contorno de limites do WhatsApp.

@@ -80,6 +80,21 @@ export function registerConversationTools(server: McpServer, services: Services)
   );
 
   server.registerTool(
+    "message_reconcile_send",
+    {
+      description:
+        "Resolve um envio WhatsApp incerto após conferir o histórico: 'sent' (exige externalId) ou 'not_sent' (reenfileira nova tentativa). Nunca reenvia sozinho.",
+      inputSchema: {
+        messageId: z.string().min(1),
+        resolution: z.enum(["sent", "not_sent"]),
+        externalId: z.string().max(200).optional(),
+      },
+    },
+    async (args) =>
+      runTool(() => services.conversations.reconcileSend({ ...args, actor: "codex" })),
+  );
+
+  server.registerTool(
     "message_queue_reply",
     {
       description:

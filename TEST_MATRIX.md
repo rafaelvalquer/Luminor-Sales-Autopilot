@@ -1,7 +1,7 @@
 # TEST_MATRIX.md
 
 **Execução:** `npm test` (Vitest) e `npm run typecheck`.
-**Último resultado:** 23 arquivos, 156 testes, todos passando (2026-12-22).
+**Último resultado:** 24 arquivos, 167 testes, todos passando (2026-12-22).
 
 ## Testes automatizados
 
@@ -16,11 +16,12 @@
 | `tests/unit/phone.test.ts` | Unitário | Normalização E.164 BR e rejeição de inválidos | ✅ |
 | `tests/integration/leads.test.ts` | Integração | Deduplicação, consentimento, DNC definitivo, transições, score persistido | ✅ |
 | `tests/integration/conversations.test.ts` | Integração | Inbound sanitizado, dedupe, opt-out automático, bloqueio de envio, outbox, handoff e retorno ao Codex, paginação de não lidas, cancelamento de envios pendentes | ✅ |
-| `tests/integration/tasks.test.ts` | Integração | Dedupe, claim atômico, retry/backoff, dead letter, dueAt, lease, heartbeat, recuperação de tarefas abandonadas | ✅ |
+| `tests/integration/tasks.test.ts` | Integração | Dedupe, claim atômico, retry/backoff, dead letter, dueAt, lease, heartbeat, recuperação de abandonadas, propriedade do lease | ✅ |
 | `tests/integration/payments.test.ts` | Integração | Condições/PIX, instruções idempotentes, pagamento informado → handoff, sem confirmação automática, confirmação/rejeição administrativa autorizada, entrada+saldo, bloqueio sem aprovação, domínio/HTTPS na publicação e entrega | ✅ |
 | `tests/integration/mcp.test.ts` | Integração | Ferramentas expostas, ausência de ferramentas de confirmação/admin, chamadas reais em memória, erro estruturado | ✅ |
 | `tests/integration/api.test.ts` | Integração | Health, autenticação operacional x administrativa, pausa/retomada, configuração PIX, confirmação manual via endpoint admin, assumir/devolver atendimento, 503 sem token | ✅ |
-| `tests/integration/whatsapp.test.ts` | Integração | Ingestão inbound (lead/conversa/histórico), dedupe, grupo ignorado, mídia salva, worker de envio, revalidação, falha com retry e pausa global (canal fake, sem rede) | ✅ |
+| `tests/integration/whatsapp.test.ts` | Integração | Ingestão inbound, dedupe, grupo, mídia, worker de envio, revalidação, falha temporária/definitiva, resultado incerto com reconciliação, pausa global (canal fake) | ✅ |
+| `tests/integration/privacy.test.ts` | Segurança | Contato desconhecido não vira lead autorizado; não classificadas/pessoais ocultas do Codex; classificação business libera; bloqueio administrativo; resposta automática negada | ✅ |
 | `tests/unit/prospecting-sources.test.ts` | Unitário | Mapeamento de segmentos OSM, consulta Overpass, parsing/dedupe, Google Places (corpo, parsing, chave, headers) | ✅ |
 | `tests/unit/website-analyzer.test.ts` | Segurança/Unitário | Bloqueio SSRF, site moderno/antigo, redirect privado, falha de rede, limite de HTML | ✅ |
 | `tests/integration/prospecting.test.ts` | Integração | Busca com fonte fake, análise de presença, score, duplicidade, registro em lote/dedupe, fonte desconhecida | ✅ |

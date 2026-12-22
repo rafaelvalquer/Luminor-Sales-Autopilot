@@ -2,6 +2,10 @@ import { and, desc, eq, gte, like, or, type SQL } from "drizzle-orm";
 import { BusinessRuleError, NotFoundError, ValidationError } from "../core/errors.js";
 import { ID_PREFIX, newId } from "../core/ids.js";
 import { normalizePhoneE164BR } from "../core/phone.js";
+import {
+  isLeadClassification,
+  type LeadClassification,
+} from "../domain/contact-classification.js";
 import { scoreLead, type LeadScoreResult, type LeadSignals } from "../domain/lead-score.js";
 import { assertLeadTransition, type LeadStatus } from "../domain/pipeline.js";
 import { conversations, leads } from "../db/schema.js";
@@ -30,6 +34,7 @@ export interface UpsertLeadInput {
   notes?: string;
   contactAuthorized?: boolean;
   consentSource?: string;
+  classification?: LeadClassification;
   signals?: Partial<LeadSignals>;
 }
 
@@ -38,6 +43,7 @@ export interface LeadListFilter {
   minScore?: number;
   campaignId?: string;
   search?: string;
+  classification?: string;
   limit?: number;
   offset?: number;
 }
@@ -169,6 +175,9 @@ export function createLeadService(
     upsert(input: UpsertLeadInput): LeadRow {
       if (!input.companyName?.trim()) throw new ValidationError("companyName é obrigatório");
       if (!input.source?.trim()) throw new ValidationError("source é obrigatório");
+      if (input.classification !== undefined && !isLeadClassification(input.classification)) {
+        throw new ValidationError(`Classificação inválida: ${String(input.classification)}`);
+      }
       const now = ctx.clock();
       const phone = normalizePhoneE164BR(input.whatsappId ?? input.phone);
 
@@ -214,6 +223,7 @@ export function createLeadService(
               hasWebsite,
               instagramUrl: input.instagramUrl ?? existing.instagramUrl,
               googleBusinessUrl: input.googleBusinessUrl ?? existing.googleBusinessUrl,
+              classification: input.classification ?? existing.classification,
               evidenceJson: JSON.stringify(mergedEvidence),
               notes: mergeNotes(existing.notes, input.notes),
               updatedAt: now,
@@ -276,6 +286,9 @@ export function createLeadService(
           consentAt: input.contactAuthorized === true ? now : null,
           doNotContact: false,
           doNotContactReason: null,
+          classification: input.classification ?? "business",
+          codexAccessBlocked: false,
+          codexAccessBlockedReason: null,
           dedupeKey,
           notes: input.notes ?? null,
           createdAt: now,
@@ -317,6 +330,7 @@ export function createLeadService(
       if (filter.status) conditions.push(eq(leads.status, filter.status));
       if (filter.minScore !== undefined) conditions.push(gte(leads.leadScore, filter.minScore));
       if (filter.campaignId) conditions.push(eq(leads.campaignId, filter.campaignId));
+      if (filter.classification) conditions.push(eq(leads.classification, filter.classification));
       if (filter.search) {
         conditions.push(
           or(like(leads.companyName, `%${filter.search}%`), like(leads.phoneE164, `%${filter.search}%`)) as SQL,
@@ -362,6 +376,68 @@ export function createLeadService(
         .run();
       applyScore(leadId);
       recordAudit(ctx, { actor: "codex", action: authorized ? "lead.contact_authorized" : "lead.contact_authorization_revoked", entityType: "lead", entityId: leadId, detail: { source } });
+      return get(leadId);
+    },
+
+    /** Classificação administrativa: business | existing_client | unclassified | personal. */
+    setClassification(
+      leadId: string,
+      classification: LeadClassification,
+      note?: string,
+      actor = "human",
+    ): LeadRow {
+      const lead = get(leadId);
+      if (!isLeadClassification(classification)) {
+        throw new ValidationError(`Classificação inválida: ${String(classification)}`);
+      }
+      const now = ctx.clock();
+      ctx.db.update(leads).set({ classification, updatedAt: now }).where(eq(leads.id, leadId)).run();
+      if (classification === "personal") {
+        ctx.db
+          .update(conversations)
+          .set({ status: "paused", pauseReason: "personal_contact", updatedAt: now })
+          .where(eq(conversations.leadId, leadId))
+          .run();
+        deps.conversations?.cancelPendingOutboundForLead(leadId, "personal_contact");
+      }
+      recordAudit(ctx, {
+        actor,
+        action: "lead.classification_changed",
+        entityType: "lead",
+        entityId: leadId,
+        detail: { from: lead.classification, to: classification, note: note ?? null },
+      });
+      return get(leadId);
+    },
+
+    /** Bloqueio administrativo do acesso do Codex a um contato. */
+    setCodexAccess(leadId: string, blocked: boolean, reason?: string, actor = "human"): LeadRow {
+      get(leadId);
+      const now = ctx.clock();
+      ctx.db
+        .update(leads)
+        .set({
+          codexAccessBlocked: blocked,
+          codexAccessBlockedReason: blocked ? (reason ?? "Bloqueado pelo administrador") : null,
+          updatedAt: now,
+        })
+        .where(eq(leads.id, leadId))
+        .run();
+      if (blocked) {
+        ctx.db
+          .update(conversations)
+          .set({ status: "paused", pauseReason: "codex_access_blocked", updatedAt: now })
+          .where(eq(conversations.leadId, leadId))
+          .run();
+        deps.conversations?.cancelPendingOutboundForLead(leadId, "codex_access_blocked");
+      }
+      recordAudit(ctx, {
+        actor,
+        action: blocked ? "lead.codex_access_blocked" : "lead.codex_access_unblocked",
+        entityType: "lead",
+        entityId: leadId,
+        detail: { reason: reason ?? null },
+      });
       return get(leadId);
     },
 

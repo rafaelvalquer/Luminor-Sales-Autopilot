@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import pino from "pino";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { ExternalServiceError } from "../../src/core/errors.js";
 import { conversations } from "../../src/db/schema.js";
 import type { InboundWhatsAppMessage } from "../../src/integrations/whatsapp/channel.js";
 import { ingestWhatsAppMessage } from "../../src/integrations/whatsapp/ingestion.js";
@@ -44,7 +45,8 @@ describe("gateway WhatsApp (ingestão + worker com canal fake)", () => {
     expect(result.ignored).toBeUndefined();
     const lead = ctx.services.leads.get(result.leadId!);
     expect(lead.phoneE164).toBe("+5511999999999");
-    expect(lead.contactAuthorized).toBe(true);
+    expect(lead.contactAuthorized).toBe(false);
+    expect(lead.classification).toBe("unclassified");
     const conversation = ctx.services.conversations.getConversation(result.conversationId!);
     expect(conversation.externalChatId).toBe("5511999999999@c.us");
     expect(conversation.unreadCount).toBe(1);
@@ -133,9 +135,9 @@ describe("gateway WhatsApp (ingestão + worker com canal fake)", () => {
     expect(ctx.services.tasks.get(queued.task.id)?.status).toBe("done");
   });
 
-  it("registra falha de envio e reagenda a tarefa", async () => {
+  it("trata falha temporária mantendo a mensagem na fila", async () => {
     const lead = ctx.services.leads.upsert({
-      companyName: "Cliente Falha",
+      companyName: "Cliente Falha Temporaria",
       phone: "11966665555",
       source: "teste",
       contactAuthorized: true,
@@ -144,7 +146,7 @@ describe("gateway WhatsApp (ingestão + worker com canal fake)", () => {
     const queued = ctx.services.conversations.queueReply({ conversationId: conversation.id, body: "Oi" });
 
     const channel = new FakeCommunicationChannel();
-    channel.failNext = true;
+    channel.nextError = new ExternalServiceError("whatsapp", "WhatsApp não está conectado.");
     const worker = startOutboundWorker({ services: ctx.services, channel, logger: silentLogger, intervalMs: 3_600_000 });
     try {
       expect(await worker.runOnce()).toBe("retried");
@@ -155,7 +157,86 @@ describe("gateway WhatsApp (ingestão + worker com canal fake)", () => {
     const task = ctx.services.tasks.get(queued.task.id);
     expect(task?.status).toBe("pending");
     expect(task?.attempts).toBe(1);
+    expect(ctx.services.conversations.listMessages(conversation.id)[0]?.status).toBe("queued");
+  });
+
+  it("trata falha definitiva encerrando a mensagem", async () => {
+    const lead = ctx.services.leads.upsert({
+      companyName: "Cliente Sem Zap",
+      phone: "11955556666",
+      source: "teste",
+      contactAuthorized: true,
+    });
+    const conversation = ctx.services.conversations.ensureConversation(lead.id);
+    const queued = ctx.services.conversations.queueReply({ conversationId: conversation.id, body: "Oi" });
+
+    const channel = new FakeCommunicationChannel();
+    channel.nextError = new ExternalServiceError("whatsapp", "Número sem WhatsApp: +5511999999999");
+    const worker = startOutboundWorker({ services: ctx.services, channel, logger: silentLogger, intervalMs: 3_600_000 });
+    try {
+      expect(await worker.runOnce()).toBe("failed");
+    } finally {
+      worker.stop();
+    }
+
+    expect(ctx.services.tasks.get(queued.task.id)?.status).toBe("done");
     expect(ctx.services.conversations.listMessages(conversation.id)[0]?.status).toBe("failed");
+  });
+
+  it("marca resultado incerto, pausa a conversa e cria reconciliação", async () => {
+    const lead = ctx.services.leads.upsert({
+      companyName: "Cliente Incerto",
+      phone: "11944445555",
+      source: "teste",
+      contactAuthorized: true,
+    });
+    const conversation = ctx.services.conversations.ensureConversation(lead.id);
+    const queued = ctx.services.conversations.queueReply({ conversationId: conversation.id, body: "Oi" });
+
+    const channel = new FakeCommunicationChannel();
+    channel.failNext = true; // erro genérico: não sabemos se saiu
+    const worker = startOutboundWorker({ services: ctx.services, channel, logger: silentLogger, intervalMs: 3_600_000 });
+    try {
+      expect(await worker.runOnce()).toBe("uncertain");
+    } finally {
+      worker.stop();
+    }
+
+    expect(ctx.services.conversations.listMessages(conversation.id)[0]?.status).toBe("unknown");
+    expect(ctx.services.conversations.getConversation(conversation.id).status).toBe("paused");
+    expect(ctx.services.tasks.get(queued.task.id)?.status).toBe("done");
+    expect(ctx.services.tasks.list({ type: "whatsapp.reconcile_send" })).toHaveLength(1);
+  });
+
+  it("reconcilia envio incerto como não enviado (reenfileira)", async () => {
+    const lead = ctx.services.leads.upsert({
+      companyName: "Cliente Reconcile",
+      phone: "11933334444",
+      source: "teste",
+      contactAuthorized: true,
+    });
+    const conversation = ctx.services.conversations.ensureConversation(lead.id);
+    const queued = ctx.services.conversations.queueReply({ conversationId: conversation.id, body: "Oi" });
+
+    const channel = new FakeCommunicationChannel();
+    channel.failNext = true;
+    const worker = startOutboundWorker({ services: ctx.services, channel, logger: silentLogger, intervalMs: 3_600_000 });
+    try {
+      await worker.runOnce();
+    } finally {
+      worker.stop();
+    }
+
+    const reconciled = ctx.services.conversations.reconcileSend({
+      messageId: queued.message.id,
+      resolution: "not_sent",
+      actor: "human:test",
+    });
+    expect(reconciled.status).toBe("queued");
+    const retryTasks = ctx.services.tasks
+      .list({ type: "whatsapp.send_message" })
+      .filter((task) => task.status === "pending");
+    expect(retryTasks.length).toBeGreaterThan(0);
   });
 
   it("não envia quando a automação está pausada", async () => {

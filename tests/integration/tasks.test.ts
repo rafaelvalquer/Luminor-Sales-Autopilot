@@ -101,4 +101,17 @@ describe("fila de tarefas (integração SQLite)", () => {
     expect(cancelled?.id).toBe(task.id);
     expect(ctx.services.tasks.get(task.id)?.status).toBe("cancelled");
   });
+
+  it("valida propriedade do lease em complete, fail e heartbeat", () => {
+    const task = ctx.services.tasks.enqueue({ type: "lease.owner", dueAt: 0 });
+    ctx.services.tasks.claimNext(["lease.owner"], 1_000, { workerId: "w1", leaseMs: 10_000 });
+
+    expect(() => ctx.services.tasks.complete(task.id, {}, "w2")).toThrow(/outro lease/);
+    expect(() => ctx.services.tasks.fail(task.id, "erro", "w2")).toThrow(/outro lease/);
+    const beat = ctx.services.tasks.heartbeat(task.id, { now: 1_100, workerId: "w2" });
+    expect(beat.ok).toBe(false);
+
+    ctx.services.tasks.complete(task.id, {}, "w1");
+    expect(ctx.services.tasks.get(task.id)?.status).toBe("done");
+  });
 });

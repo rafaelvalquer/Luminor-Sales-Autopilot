@@ -101,6 +101,13 @@ Codex → message_queue_reply → messages(status queued) + task whatsapp.send_m
 - Inbound é sanitizado, deduplicado por id externo e mídias ficam em `data/media` (ignorado pelo git).
 - Envios pendentes são cancelados em handoff, pausa, opt-out ou DNC; o worker revalida antes de enviar.
 - Grupos são ignorados. Sem mecanismos de evasão ou disparo em massa.
+- Envio incerto (`unknown`) nunca é repetido sozinho: exige reconciliação.
+
+## Privacidade de contatos
+
+- Contato inbound desconhecido entra como `unclassified`, sem consentimento automático.
+- O Codex acessa apenas `business`/`existing_client` não bloqueados; classificação e bloqueio são administrativos.
+- Conversas pessoais não são expostas ao Codex nem respondidas automaticamente.
 - QR/status disponíveis na API operacional; homologação real depende do celular do Rafael.
 
 ## Prospecção

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "e6f40329-f3ce-4abb-9a04-efd9390ff7b6",
+  "id": "6dd2bf81-af4f-45f4-b07d-e7364f8092e1",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "audit_log": {
@@ -1115,6 +1115,29 @@
         },
         "do_not_contact_reason": {
           "name": "do_not_contact_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "classification": {
+          "name": "classification",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'business'"
+        },
+        "codex_access_blocked": {
+          "name": "codex_access_blocked",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "codex_access_blocked_reason": {
+          "name": "codex_access_blocked_reason",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

@@ -1,6 +1,7 @@
 import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
 import type { Logger } from "pino";
 import { LuminorError, serializeError } from "../core/errors.js";
+import { LEAD_CLASSIFICATIONS, type LeadClassification } from "../domain/contact-classification.js";
 import type { Env } from "../config/env.js";
 import type { Services } from "../services/app.js";
 import { createAdminAuthorization } from "../services/admin-authorization.js";
@@ -226,6 +227,55 @@ export async function buildApiServer(deps: ApiDeps) {
     "/internal/admin/conversations/:conversationId/return-to-codex",
     { preHandler: requireAdmin },
     async (request) => deps.services.conversations.returnToCodex(request.params.conversationId, actor),
+  );
+
+  // ---- Classificação de contatos e privacidade ----
+
+  app.get<{ Querystring: { classification?: string; status?: string; blocked?: string; limit?: string } }>(
+    "/internal/admin/conversations",
+    { preHandler: requireAdmin },
+    async (request) => {
+      const blocked = request.query.blocked === undefined ? undefined : request.query.blocked === "true";
+      return deps.services.conversations.listAll({
+        classification: request.query.classification,
+        status: request.query.status,
+        ...(blocked === undefined ? {} : { blocked }),
+        ...(request.query.limit ? { limit: Number(request.query.limit) } : {}),
+      });
+    },
+  );
+
+  app.post<{ Params: { leadId: string }; Body: { classification?: string; note?: string } }>(
+    "/internal/admin/leads/:leadId/classification",
+    { preHandler: requireAdmin },
+    async (request) => {
+      const classification = request.body?.classification;
+      if (!classification || !(LEAD_CLASSIFICATIONS as readonly string[]).includes(classification)) {
+        return { error: "invalid_classification", allowed: LEAD_CLASSIFICATIONS };
+      }
+      return deps.services.leads.setClassification(
+        request.params.leadId,
+        classification as LeadClassification,
+        request.body?.note,
+        actor,
+      );
+    },
+  );
+
+  app.post<{ Params: { leadId: string }; Body: { blocked?: boolean; reason?: string } }>(
+    "/internal/admin/leads/:leadId/codex-access",
+    { preHandler: requireAdmin },
+    async (request) => {
+      if (typeof request.body?.blocked !== "boolean") {
+        return { error: "blocked (boolean) é obrigatório" };
+      }
+      return deps.services.leads.setCodexAccess(
+        request.params.leadId,
+        request.body.blocked,
+        request.body?.reason,
+        actor,
+      );
+    },
   );
 
   // ---- Contratação, publicação e domínios ----

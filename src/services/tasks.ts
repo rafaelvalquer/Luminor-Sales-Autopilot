@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, inArray, isNull, lt, lte, or, type SQL } from "drizzle-orm";
+import { ConflictError } from "../core/errors.js";
 import { ID_PREFIX, newId } from "../core/ids.js";
 import { tasks } from "../db/schema.js";
 import { recordAudit } from "./audit.js";
@@ -187,7 +188,11 @@ export function createTaskService(ctx: ServiceContext) {
       return ctx.db.transaction(() => recoverExpiredInternal(now));
     },
 
-    complete(taskId: string, detail?: unknown): void {
+    complete(taskId: string, detail?: unknown, workerId?: string): void {
+      const task = get(taskId);
+      if (task && workerId && task.lockedBy && task.lockedBy !== workerId) {
+        throw new ConflictError("Tarefa pertence a outro lease.", { taskId, owner: task.lockedBy, workerId });
+      }
       const now = ctx.clock();
       ctx.db
         .update(tasks)
@@ -198,10 +203,13 @@ export function createTaskService(ctx: ServiceContext) {
     },
 
     /** Falha com retry exponencial até maxAttempts; depois marca failed (dead letter). */
-    fail(taskId: string, error: string): TaskRow | null {
+    fail(taskId: string, error: string, workerId?: string): TaskRow | null {
       const now = ctx.clock();
       const task = get(taskId);
       if (!task) return null;
+      if (workerId && task.lockedBy && task.lockedBy !== workerId) {
+        throw new ConflictError("Tarefa pertence a outro lease.", { taskId, owner: task.lockedBy, workerId });
+      }
       const exhausted = task.attempts >= task.maxAttempts;
       const backoff = Math.min(BACKOFF_BASE_MS * 2 ** Math.max(task.attempts - 1, 0), BACKOFF_MAX_MS);
       ctx.db

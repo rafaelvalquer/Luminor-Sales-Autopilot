@@ -2,7 +2,7 @@
 
 **Última atualização:** 2026-12-22 (revisão de escopo: PIX manual, sem gateway externo)
 **Fase atual:** P0–P3 concluídas; P4 parcial; P5 (núcleo) e P6 concluídas; núcleo de P9 implementado; P7/P15 em progresso (Brand Intelligence e Site Factory funcionais).
-**Qualidade:** `npm run typecheck` limpo; `npm test` com 23 arquivos e 156 testes passando.
+**Qualidade:** `npm run typecheck` limpo; `npm test` com 24 arquivos e 167 testes passando.
 
 ## Entregue
 
@@ -77,6 +77,15 @@
 - Concorrência protegida dentro do processo e entre processos por lock de arquivo com recuperação de lock órfão.
 - Idempotência por conteúdo + marca + ambiente; falhas registradas sem sobrescrever artefatos anteriores.
 - Limpeza controlada da pasta pública temporária; metadados do build preservados para auditoria.
+
+### Correções do WhatsApp e privacidade de contatos
+- Envio com estados consistentes: falha temporária mantém a mensagem na fila; definitiva encerra; incerta vira `unknown` e exige reconciliação (nunca reenvia sozinho).
+- Lease com heartbeat periódico, `workerId` único e validação de propriedade em complete/fail/heartbeat.
+- Revalidação de autorização imediatamente antes do envio; cancelamento em handoff, pausa, opt-out e DNC.
+- Ferramenta MCP `message_reconcile_send` para resolver envio incerto com base no histórico.
+- Contatos desconhecidos no WhatsApp entram como `unclassified`, sem consentimento automático.
+- O Codex só acessa conversas `business`/`existing_client` não bloqueadas; pessoais e não classificadas ficam restritas ao administrador.
+- Classificação e bloqueio administrativos via API; conversas pessoais nunca são expostas ao Codex nem respondidas automaticamente.
 
 ### P8 - Netlify (núcleo implementado)
 - Cliente da API Netlify: criação de site, consulta, listagem, deploy por digest (upload só do necessário), polling, rollback, domínio próprio e SSL.

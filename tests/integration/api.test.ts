@@ -172,4 +172,30 @@ describe("API local (Fastify inject)", () => {
     expect(returned.json().status).toBe("open");
     expect(returned.json().assignedTo).toBe("codex");
   });
+
+  it("permite ao administrador classificar e bloquear contatos", async () => {
+    const lead = ctx.services.leads.upsert({
+      companyName: "Contato WhatsApp",
+      phone: "11911112222",
+      source: "whatsapp_inbound",
+      classification: "unclassified",
+    });
+    const classified = await app.inject({
+      method: "POST",
+      url: `/internal/admin/leads/${lead.id}/classification`,
+      headers: adminHeaders,
+      payload: { classification: "business", note: "cliente" },
+    });
+    expect(classified.statusCode).toBe(200);
+    expect(classified.json().classification).toBe("business");
+
+    const blocked = await app.inject({
+      method: "POST",
+      url: `/internal/admin/leads/${lead.id}/codex-access`,
+      headers: adminHeaders,
+      payload: { blocked: true, reason: "teste" },
+    });
+    expect(blocked.statusCode).toBe(200);
+    expect(blocked.json().codexAccessBlocked).toBe(true);
+  });
 });

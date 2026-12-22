@@ -12,6 +12,7 @@ export class FakeCommunicationChannel implements CommunicationChannel {
   readonly sent: SendTextInput[] = [];
   ready = true;
   failNext = false;
+  nextError: Error | null = null;
   private inboundHandler: ((message: InboundWhatsAppMessage) => Promise<void>) | null = null;
   private state: WhatsAppStatus = {
     state: "connected",
@@ -38,6 +39,11 @@ export class FakeCommunicationChannel implements CommunicationChannel {
   }
 
   async sendText(input: SendTextInput): Promise<SendTextResult> {
+    if (this.nextError) {
+      const error = this.nextError;
+      this.nextError = null;
+      throw error;
+    }
     if (this.failNext) {
       this.failNext = false;
       throw new Error("falha simulada de envio");

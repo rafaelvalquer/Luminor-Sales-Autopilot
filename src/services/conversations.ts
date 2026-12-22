@@ -1,8 +1,9 @@
-import { and, desc, eq, gt, type SQL } from "drizzle-orm";
-import { AuthorizationError, NotFoundError, ValidationError } from "../core/errors.js";
+import { and, desc, eq, gt, inArray, type SQL } from "drizzle-orm";
+import { AuthorizationError, BusinessRuleError, NotFoundError, ValidationError } from "../core/errors.js";
 import { ID_PREFIX, newId } from "../core/ids.js";
 import { detectOptOut } from "../core/opt-out.js";
 import { sanitizeInboundText } from "../core/untrusted-text.js";
+import { canAutoReply, isCodexAccessible } from "../domain/contact-classification.js";
 import { conversations, leads, messages } from "../db/schema.js";
 import { recordAudit, recordEvent } from "./audit.js";
 import type { ServiceContext } from "./context.js";
@@ -146,6 +147,9 @@ export function createConversationService(ctx: ServiceContext, deps: { tasks: Ta
       const lead = getLead(conversation.leadId);
       if (conversation.status !== "open") throw new AuthorizationError("Conversa não está aberta para envio.");
       if (lead.doNotContact) throw new AuthorizationError("Lead marcado do_not_contact.");
+      if (!isCodexAccessible(lead.classification, lead.codexAccessBlocked)) {
+        throw new AuthorizationError("Contato pessoal, não classificado ou bloqueado.");
+      }
       if (!lead.contactAuthorized) throw new AuthorizationError("Contato não autorizado.");
       return { message, conversation, lead };
     },
@@ -287,7 +291,10 @@ export function createConversationService(ctx: ServiceContext, deps: { tasks: Ta
       if (lead.doNotContact) {
         throw new AuthorizationError("Lead marcado do_not_contact: envio bloqueado.");
       }
-      if (!lead.contactAuthorized) {
+      if (!isCodexAccessible(lead.classification, lead.codexAccessBlocked)) {
+        throw new AuthorizationError("Contato pessoal, não classificado ou bloqueado: o Codex não pode responder.");
+      }
+      if (!canAutoReply(lead.classification, lead.contactAuthorized)) {
         throw new AuthorizationError("Contato não autorizado para este lead. Registre a autorização antes de enviar.");
       }
       if (conversation.status !== "open") {
@@ -375,6 +382,58 @@ export function createConversationService(ctx: ServiceContext, deps: { tasks: Ta
       });
     },
 
+    /** Resultado incerto: o envio pode ter acontecido. Nunca reenviar sem reconciliação. */
+    markMessageUncertain(messageId: string, reason: string): void {
+      getMessage(messageId);
+      ctx.db.update(messages).set({ status: "unknown" }).where(eq(messages.id, messageId)).run();
+      recordAudit(ctx, {
+        actor: "whatsapp-gateway",
+        action: "message.send_uncertain",
+        entityType: "message",
+        entityId: messageId,
+        detail: { reason: reason.slice(0, 500) },
+      });
+    },
+
+    /**
+     * Resolve um envio incerto após conferência (histórico do WhatsApp):
+     * "sent" exige externalId; "not_sent" recoloca na fila para nova tentativa.
+     */
+    reconcileSend(input: {
+      messageId: string;
+      resolution: "sent" | "not_sent";
+      externalId?: string;
+      actor?: string;
+    }): MessageRow {
+      const message = getMessage(input.messageId);
+      if (message.status !== "unknown") {
+        throw new BusinessRuleError("Mensagem não está em estado incerto.", { status: message.status });
+      }
+      if (input.resolution === "sent") {
+        if (!input.externalId) throw new ValidationError("externalId é obrigatório para marcar como enviada.");
+        ctx.db.update(messages).set({ status: "sent", externalId: input.externalId }).where(eq(messages.id, message.id)).run();
+        deps.tasks.cancelByDedupeKey(`whatsapp.reconcile:${message.id}`, "resolvido como enviado");
+      } else {
+        const now = ctx.clock();
+        ctx.db.update(messages).set({ status: "queued" }).where(eq(messages.id, message.id)).run();
+        deps.tasks.enqueue({
+          type: "whatsapp.send_message",
+          payload: { messageId: message.id, conversationId: message.conversationId, leadId: message.leadId },
+          priority: 80,
+          dedupeKey: `whatsapp.send:${message.id}:retry:${now}`,
+        });
+        deps.tasks.cancelByDedupeKey(`whatsapp.reconcile:${message.id}`, "resolvido como não enviado");
+      }
+      recordAudit(ctx, {
+        actor: input.actor ?? "human",
+        action: "message.send_reconciled",
+        entityType: "message",
+        entityId: message.id,
+        detail: { resolution: input.resolution, externalId: input.externalId ?? null },
+      });
+      return getMessage(message.id);
+    },
+
     /** Cancela uma mensagem pendente (bloqueio de envio, handoff, opt-out). */
     cancelMessage(messageId: string, reason: string): void {
       const message = getMessage(messageId);
@@ -392,6 +451,9 @@ export function createConversationService(ctx: ServiceContext, deps: { tasks: Ta
 
     list(filter: { status?: string; onlyUnread?: boolean; limit?: number } = {}) {
       const conditions: SQL[] = [];
+      // O Codex só enxerga operação comercial acessível.
+      conditions.push(eq(leads.codexAccessBlocked, false));
+      conditions.push(inArray(leads.classification, ["business", "existing_client"]));
       if (filter.status) conditions.push(eq(conversations.status, filter.status));
       if (filter.onlyUnread) conditions.push(gt(conversations.unreadCount, 0));
       const limit = Math.min(Math.max(filter.limit ?? 50, 1), 200);
@@ -417,8 +479,33 @@ export function createConversationService(ctx: ServiceContext, deps: { tasks: Ta
       return rows;
     },
 
-    getContext(input: { conversationId?: string; leadId?: string; messageLimit?: number }) {
-      let conversation: ConversationRow | undefined;
+    /** Visão administrativa (todas as classificações). Nunca é exposta como ferramenta MCP. */
+    listAll(filter: { classification?: string; status?: string; blocked?: boolean; limit?: number } = {}) {
+      const conditions: SQL[] = [];
+      if (filter.classification) conditions.push(eq(leads.classification, filter.classification));
+      if (filter.status) conditions.push(eq(conversations.status, filter.status));
+      if (filter.blocked !== undefined) conditions.push(eq(leads.codexAccessBlocked, filter.blocked));
+      const limit = Math.min(Math.max(filter.limit ?? 100, 1), 500);
+      const base = ctx.db
+        .select({
+          id: conversations.id,
+          leadId: conversations.leadId,
+          companyName: leads.companyName,
+          classification: leads.classification,
+          codexAccessBlocked: leads.codexAccessBlocked,
+          status: conversations.status,
+          assignedTo: conversations.assignedTo,
+          unreadCount: conversations.unreadCount,
+          lastMessageAt: conversations.lastMessageAt,
+          summary: conversations.summary,
+        })
+        .from(conversations)
+        .innerJoin(leads, eq(conversations.leadId, leads.id));
+      const withWhere = conditions.length > 0 ? base.where(and(...conditions)) : base;
+      return withWhere.orderBy(desc(conversations.lastMessageAt)).limit(limit).all();
+    },
+
+    getContext(input: { conversationId?: string; leadId?: string; messageLimit?: number }) {      let conversation: ConversationRow | undefined;
       if (input.conversationId) {
         conversation = getConversation(input.conversationId);
       } else if (input.leadId) {
@@ -434,6 +521,9 @@ export function createConversationService(ctx: ServiceContext, deps: { tasks: Ta
         throw new NotFoundError("conversa", input.conversationId ?? input.leadId ?? "?");
       }
       const lead = getLead(conversation.leadId);
+      if (!isCodexAccessible(lead.classification, lead.codexAccessBlocked)) {
+        throw new AuthorizationError("Conversa pessoal, não classificada ou bloqueada: acesso do Codex negado.");
+      }
       const limit = Math.min(Math.max(input.messageLimit ?? 30, 1), 200);
       const history = ctx.db
         .select()

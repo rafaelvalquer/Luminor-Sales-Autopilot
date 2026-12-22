@@ -105,6 +105,14 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:4780/internal/automation/pa
 - Saldo: `POST /internal/admin/deals/:dealId/balance-payment`.
 - Transferências pendentes: `GET /internal/admin/handoffs`.
 
+## Contatos e privacidade
+
+- Visão administrativa de todas as conversas: `GET /internal/admin/conversations`.
+- Classificar contato: `POST /internal/admin/leads/:leadId/classification` (`business`, `existing_client`, `unclassified`, `personal`).
+- Bloquear/desbloquear acesso do Codex: `POST /internal/admin/leads/:leadId/codex-access`.
+- O Codex só vê contatos comerciais classificados e não bloqueados; conversas pessoais ficam restritas ao administrador.
+- Envio incerto é reconciliado no MCP (`message_reconcile_send`) após conferir o histórico; nunca é reenviado sozinho.
+
 ## Netlify (hospedagem)
 
 1. Conecte a conta: `npm run netlify:login` (abre a página de tokens, valida e grava

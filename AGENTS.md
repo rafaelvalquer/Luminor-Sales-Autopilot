@@ -118,6 +118,8 @@ O Codex se conecta ao MCP com:
 - Tarefas reservadas com lease/heartbeat; tarefas abandonadas são recuperadas ou viram dead letter.
 - Autenticação operacional (`x-operator-token`) é distinta da administrativa (`x-admin-token`).
 - Ações administrativas exigem autorização humana criada pela API; nunca são ferramentas MCP.
+- Conversas pessoais ou não classificadas não são acessíveis ao Codex; classificação é administrativa.
+- Envio incerto nunca é repetido automaticamente: exige reconciliação com o histórico.
 - Nenhum `setTimeout`/espera bloqueante em serviço de domínio; agendamento vai para `tasks`.
 - Testes não podem depender de rede, WhatsApp real, Netlify real ou registrador real; use fakes nas portas.
 - Nunca declarar homologação real sem evidência registrada em `TEST_MATRIX.md`.

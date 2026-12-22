@@ -71,9 +71,10 @@ export async function ingestWhatsAppMessage(
       phone,
       whatsappId: phone,
       source: "whatsapp_inbound",
-      contactAuthorized: true,
-      consentSource: "cliente iniciou a conversa no WhatsApp",
-      notes: "Lead criado automaticamente a partir de mensagem recebida.",
+      classification: "unclassified",
+      contactAuthorized: false,
+      notes:
+        "Contato recebido pelo WhatsApp. Aguarda classificação administrativa antes de qualquer resposta automática.",
     });
   }
 
