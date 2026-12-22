@@ -5,7 +5,7 @@ import { join } from "node:path";
 import pino from "pino";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ExternalServiceError } from "../../src/core/errors.js";
-import { conversations } from "../../src/db/schema.js";
+import { conversations, tasks } from "../../src/db/schema.js";
 import type { InboundWhatsAppMessage } from "../../src/integrations/whatsapp/channel.js";
 import { ingestWhatsAppMessage } from "../../src/integrations/whatsapp/ingestion.js";
 import { startOutboundWorker } from "../../src/integrations/whatsapp/outbound-worker.js";
@@ -237,6 +237,39 @@ describe("gateway WhatsApp (ingestão + worker com canal fake)", () => {
       .list({ type: "whatsapp.send_message" })
       .filter((task) => task.status === "pending");
     expect(retryTasks.length).toBeGreaterThan(0);
+  });
+
+  it("reconcilia mensagem interrompida durante o envio (nunca reenvia)", async () => {
+    const lead = ctx.services.leads.upsert({
+      companyName: "Cliente Interrompido",
+      phone: "11922223333",
+      source: "teste",
+      contactAuthorized: true,
+    });
+    const conversation = ctx.services.conversations.ensureConversation(lead.id);
+    const queued = ctx.services.conversations.queueReply({ conversationId: conversation.id, body: "Oi" });
+
+    // Estado persistido antes da chamada externa + processo morre.
+    expect(ctx.services.conversations.beginSend(queued.message.id).started).toBe(true);
+    ctx.services.ctx.db
+      .update(tasks)
+      .set({ status: "pending", lockedBy: null, leaseToken: null, leaseExpiresAt: null })
+      .where(eq(tasks.id, queued.task.id))
+      .run();
+
+    const channel = new FakeCommunicationChannel();
+    const worker = startOutboundWorker({ services: ctx.services, channel, logger: silentLogger, intervalMs: 3_600_000 });
+    try {
+      expect(await worker.runOnce()).toBe("uncertain");
+    } finally {
+      worker.stop();
+    }
+
+    expect(channel.sent).toHaveLength(0);
+    const messages = ctx.services.conversations.listMessages(conversation.id);
+    expect(messages[0]?.status).toBe("unknown");
+    expect(ctx.services.conversations.getConversation(conversation.id).status).toBe("paused");
+    expect(ctx.services.tasks.list({ type: "whatsapp.reconcile_send" })).toHaveLength(1);
   });
 
   it("não envia quando a automação está pausada", async () => {

@@ -37,7 +37,7 @@ const hours = site.content.hours.length > 0 ? site.content.hours : site.brand.op
           </ul>
         </div>
       </div>
-      <div class="wrap mt-10 border-t border-black/10 pt-6 text-xs opacity-60">
+      <div class="wrap mt-10 border-t border-black/10 pt-6 text-xs opacity-75">
         <p>© {year} {site.brand.companyName.value}. Todos os direitos reservados.</p>
         {site.demo && (
           <p class="mt-2 font-medium">
@@ -60,7 +60,7 @@ const hours = site.content.hours.length > 0 ? site.content.hours : site.brand.op
           <span>© {year}</span>
         </div>
       </div>
-      {site.demo && <p class="wrap mt-3 text-xs opacity-60">Demonstração comercial não oficial criada pela Luminor Software.</p>}
+      {site.demo && <p class="wrap mt-3 text-xs opacity-75">Demonstração comercial não oficial criada pela Luminor Software.</p>}
     </footer>
   )
 }
@@ -110,7 +110,7 @@ const hours = site.content.hours.length > 0 ? site.content.hours : site.brand.op
           {site.content.contact.email && <a href={`mailto:${site.content.contact.email}`}>E-mail</a>}
         </div>
       </div>
-      {site.demo && <p class="wrap mt-2 text-xs opacity-60">Demonstração comercial não oficial - Luminor Software.</p>}
+      {site.demo && <p class="wrap mt-2 text-xs opacity-75">Demonstração comercial não oficial - Luminor Software.</p>}
     </footer>
   )
 }

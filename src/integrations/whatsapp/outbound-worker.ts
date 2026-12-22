@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { ExternalServiceError } from "../../core/errors.js";
+import { ConflictError, ExternalServiceError } from "../../core/errors.js";
 import type { Logger } from "../../logger.js";
 import type { Services } from "../../services/app.js";
+import type { LeaseRef } from "../../services/tasks.js";
 import type { CommunicationChannel } from "./channel.js";
 
 export type WorkerRunOutcome = "idle" | "sent" | "cancelled" | "retried" | "uncertain" | "failed";
@@ -36,8 +37,10 @@ export function classifySendFailure(error: unknown): "temporary" | "definitive" 
 
 /**
  * Worker de envio do WhatsApp. Consome `whatsapp.send_message` da fila persistente.
- * Lease único por worker, heartbeat periódico, revalidação antes do envio e
- * reconciliação obrigatória em resultados incertos.
+ * - lease único por aquisição (worker + token);
+ * - estado "sending" persistido ANTES da chamada externa;
+ * - após interrupção, a mensagem é reconciliada, nunca reenviada às cegas;
+ * - heartbeat periódico e validação de propriedade em heartbeat/complete/fail.
  */
 export function startOutboundWorker(options: OutboundWorkerOptions): {
   runOnce: () => Promise<WorkerRunOutcome>;
@@ -48,6 +51,49 @@ export function startOutboundWorker(options: OutboundWorkerOptions): {
   const leaseMs = options.leaseMs ?? 60_000;
   const intervalMs = options.intervalMs ?? 5_000;
   let busy = false;
+
+  function safeComplete(taskId: string, detail: unknown, lease: LeaseRef | undefined): void {
+    try {
+      services.tasks.complete(taskId, detail, lease);
+    } catch (error) {
+      if (error instanceof ConflictError) {
+        logger.warn({ err: error, taskId }, "Lease perdido ao concluir tarefa (worker antigo)");
+        return;
+      }
+      throw error;
+    }
+  }
+
+  function safeFail(taskId: string, reason: string, lease: LeaseRef | undefined): void {
+    try {
+      services.tasks.fail(taskId, reason, lease);
+    } catch (error) {
+      if (error instanceof ConflictError) {
+        logger.warn({ err: error, taskId }, "Lease perdido ao falhar tarefa (worker antigo)");
+        return;
+      }
+      throw error;
+    }
+  }
+
+  function handleInterruptedSend(messageId: string, conversationId: string | undefined, taskId: string, lease: LeaseRef | undefined): WorkerRunOutcome {
+    // Estado "sending" persistido + task recuperada = resultado desconhecido. Não reenviar.
+    services.conversations.markMessageUncertain(
+      messageId,
+      "Interrupção durante envio: lease recuperado; resultado desconhecido.",
+    );
+    if (conversationId) {
+      services.conversations.pause(conversationId, "Envio interrompido: reconciliar antes de retomar");
+    }
+    services.tasks.enqueue({
+      type: "whatsapp.reconcile_send",
+      payload: { messageId, error: "interrupção durante envio" },
+      priority: 95,
+      dedupeKey: `whatsapp.reconcile:${messageId}`,
+    });
+    safeComplete(taskId, { outcome: "uncertain_recovered" }, lease);
+    return "uncertain";
+  }
 
   async function runOnce(): Promise<WorkerRunOutcome> {
     if (busy) return "idle";
@@ -60,33 +106,48 @@ export function startOutboundWorker(options: OutboundWorkerOptions): {
       const task = services.tasks.claimNext(["whatsapp.send_message"], undefined, { workerId, leaseMs });
       if (!task) return "idle";
       taskId = task.id;
+      const lease: LeaseRef | undefined = task.leaseToken
+        ? { workerId, leaseToken: task.leaseToken }
+        : undefined;
 
-      let payload: { messageId?: string };
+      let payload: { messageId?: string; conversationId?: string };
       try {
-        payload = JSON.parse(task.payloadJson) as { messageId?: string };
+        payload = JSON.parse(task.payloadJson) as { messageId?: string; conversationId?: string };
       } catch {
         payload = {};
       }
       if (!payload.messageId) {
-        services.tasks.fail(task.id, "Payload sem messageId", workerId);
+        safeFail(task.id, "Payload sem messageId", lease);
         return "retried";
       }
       const messageId = payload.messageId;
+
+      // Se o processo morreu durante o envio, a mensagem ficou "sending". Reconcilia.
+      const currentStatus = services.conversations.getMessageStatus(messageId);
+      if (currentStatus === "sending") {
+        return handleInterruptedSend(messageId, payload.conversationId, task.id, lease);
+      }
 
       let context;
       try {
         context = services.conversations.validateOutboundSend(messageId);
       } catch (error) {
         const reason = errorMessage(error);
-        services.conversations.cancelMessage(messageId, reason);
-        services.tasks.complete(task.id, { outcome: "cancelled", reason }, workerId);
+        services.conversations.cancelMessage(messageId, reason, { cancelTask: false });
+        safeComplete(task.id, { outcome: "cancelled", reason }, lease);
+        return "cancelled";
+      }
+
+      const begun = services.conversations.beginSend(messageId);
+      if (!begun.started) {
+        safeComplete(task.id, { outcome: "cancelled", status: begun.status }, lease);
         return "cancelled";
       }
 
       let leaseLost = false;
       const heartbeatTimer = setInterval(
         () => {
-          const beat = services.tasks.heartbeat(task.id, { workerId, leaseMs });
+          const beat = services.tasks.heartbeat(task.id, { workerId, leaseToken: lease?.leaseToken, leaseMs });
           if (!beat.ok) leaseLost = true;
         },
         Math.max(Math.floor(leaseMs / 3), 1_000),
@@ -94,18 +155,9 @@ export function startOutboundWorker(options: OutboundWorkerOptions): {
       heartbeatTimer.unref();
 
       try {
-        // Revalidação imediatamente antes do envio (pode ter mudado durante o claim).
-        try {
-          context = services.conversations.validateOutboundSend(messageId);
-        } catch (error) {
-          const reason = errorMessage(error);
-          services.conversations.cancelMessage(messageId, reason);
-          services.tasks.complete(task.id, { outcome: "cancelled", reason }, workerId);
-          return "cancelled";
-        }
-
         if (leaseLost) {
-          services.tasks.fail(task.id, "Lease perdido antes do envio", workerId);
+          services.conversations.requeueMessage(messageId, "Lease perdido antes do envio");
+          safeFail(task.id, "Lease perdido antes do envio", lease);
           return "retried";
         }
 
@@ -116,12 +168,7 @@ export function startOutboundWorker(options: OutboundWorkerOptions): {
             text: context.message.body,
           });
           services.conversations.markMessageSent(messageId, sent.externalId);
-          try {
-            services.tasks.complete(task.id, { externalId: sent.externalId }, workerId);
-          } catch (error) {
-            // A mensagem saiu; o lease pode ter sido recuperado por outro worker.
-            logger.warn({ err: error, taskId: task.id }, "Envio concluído, mas o lease já não pertencia ao worker");
-          }
+          safeComplete(task.id, { externalId: sent.externalId }, lease);
           return "sent";
         } catch (error) {
           const reason = errorMessage(error);
@@ -129,17 +176,16 @@ export function startOutboundWorker(options: OutboundWorkerOptions): {
 
           if (classification === "definitive") {
             services.conversations.markMessageFailed(messageId, reason);
-            services.tasks.complete(task.id, { outcome: "definitive_failure", reason }, workerId);
+            safeComplete(task.id, { outcome: "definitive_failure", reason }, lease);
             return "failed";
           }
 
           if (classification === "temporary") {
-            // Mensagem continua queued; a tarefa volta com backoff.
-            services.tasks.fail(task.id, reason, workerId);
+            services.conversations.requeueMessage(messageId, reason);
+            safeFail(task.id, reason, lease);
             return "retried";
           }
 
-          // Resultado desconhecido: não reenviar. Pausa a conversa e pede reconciliação.
           services.conversations.markMessageUncertain(messageId, reason);
           services.conversations.pause(context.conversation.id, `Envio incerto: ${reason.slice(0, 200)}`);
           services.tasks.enqueue({
@@ -148,7 +194,7 @@ export function startOutboundWorker(options: OutboundWorkerOptions): {
             priority: 95,
             dedupeKey: `whatsapp.reconcile:${messageId}`,
           });
-          services.tasks.complete(task.id, { outcome: "uncertain", reason }, workerId);
+          safeComplete(task.id, { outcome: "uncertain", reason }, lease);
           logger.warn({ err: error, taskId: task.id, messageId }, "Resultado de envio incerto: reconciliação necessária");
           return "uncertain";
         }
@@ -157,13 +203,7 @@ export function startOutboundWorker(options: OutboundWorkerOptions): {
       }
     } catch (error) {
       logger.error({ err: error }, "Erro inesperado no worker de WhatsApp");
-      if (taskId) {
-        try {
-          services.tasks.fail(taskId, errorMessage(error), workerId);
-        } catch (failError) {
-          logger.error({ err: failError, taskId }, "Falha ao registrar erro da tarefa");
-        }
-      }
+      if (taskId) safeFail(taskId, errorMessage(error), undefined);
       return "retried";
     } finally {
       busy = false;

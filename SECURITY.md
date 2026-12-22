@@ -33,6 +33,8 @@ hospedagem. Ativos a proteger:
 - Classificação de contato (`unclassified`, `personal`), bloqueio de acesso e renovação de consentimento são ações administrativas.
 - Conversas pessoais ou não classificadas não são expostas ao Codex nem respondidas automaticamente.
 - Resultado de envio incerto não é repetido: a mensagem fica `unknown` até reconciliação com o histórico do WhatsApp.
+- Antes da chamada externa, o estado `sending` é persistido; interrupção do processo leva à reconciliação, nunca a reenvio cego.
+- Cada lease tem token único; conclusão/falha/heartbeat de worker antigo são recusados atomicamente.
 - Opt-out detectado → `do_not_contact` imediato, conversa pausada, envio bloqueado.
 - Reautorização de DNC só com intervenção humana auditada.
 - Não há mecanismos de evasão de bloqueio, disparo em massa não solicitado ou contorno de limites do WhatsApp.

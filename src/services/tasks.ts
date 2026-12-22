@@ -1,4 +1,5 @@
-import { and, asc, desc, eq, inArray, isNull, lt, lte, or, type SQL } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, or, type SQL } from "drizzle-orm";
 import { ConflictError } from "../core/errors.js";
 import { ID_PREFIX, newId } from "../core/ids.js";
 import { tasks } from "../db/schema.js";
@@ -27,10 +28,15 @@ export interface ClaimOptions {
   leaseMs?: number;
 }
 
-export interface HeartbeatOptions {
+/** Identidade de um lease: worker + token único gerado na aquisição. */
+export interface LeaseRef {
+  workerId: string;
+  leaseToken: string;
+}
+
+export interface HeartbeatOptions extends Partial<LeaseRef> {
   now?: number;
   leaseMs?: number;
-  workerId?: string;
 }
 
 export type HeartbeatResult =
@@ -46,7 +52,7 @@ export function createTaskService(ctx: ServiceContext) {
     return ctx.db.select().from(tasks).where(eq(tasks.id, taskId)).get() ?? null;
   }
 
-  const clearLease = { lockedBy: null, leaseExpiresAt: null, heartbeatAt: null } as const;
+  const clearLease = { lockedBy: null, leaseToken: null, leaseExpiresAt: null, heartbeatAt: null } as const;
 
   /**
    * Tarefas running com lease vencido (worker morreu/travou) voltam para pending,
@@ -107,6 +113,7 @@ export function createTaskService(ctx: ServiceContext) {
           maxAttempts: input.maxAttempts ?? 3,
           lastError: null,
           lockedBy: null,
+          leaseToken: null,
           leaseExpiresAt: null,
           heartbeatAt: null,
           dedupeKey: input.dedupeKey ?? null,
@@ -147,6 +154,7 @@ export function createTaskService(ctx: ServiceContext) {
 
         const leaseMs = options.leaseMs ?? DEFAULT_LEASE_MS;
         const workerId = options.workerId ?? "local-worker";
+        const leaseToken = randomUUID();
         const leaseExpiresAt = now + leaseMs;
         ctx.db
           .update(tasks)
@@ -154,13 +162,22 @@ export function createTaskService(ctx: ServiceContext) {
             status: "running",
             attempts: next.attempts + 1,
             lockedBy: workerId,
+            leaseToken,
             leaseExpiresAt,
             heartbeatAt: now,
             updatedAt: now,
           })
           .where(eq(tasks.id, next.id))
           .run();
-        return { ...next, status: "running", attempts: next.attempts + 1, lockedBy: workerId, leaseExpiresAt, heartbeatAt: now };
+        return {
+          ...next,
+          status: "running",
+          attempts: next.attempts + 1,
+          lockedBy: workerId,
+          leaseToken,
+          leaseExpiresAt,
+          heartbeatAt: now,
+        };
       });
     },
 
@@ -174,12 +191,20 @@ export function createTaskService(ctx: ServiceContext) {
       if (options.workerId && task.lockedBy && task.lockedBy !== options.workerId) {
         return { ok: false, reason: "not_owner" };
       }
+      if (options.leaseToken && task.leaseToken && task.leaseToken !== options.leaseToken) {
+        return { ok: false, reason: "not_owner" };
+      }
       const leaseMs = options.leaseMs ?? DEFAULT_LEASE_MS;
-      ctx.db
+      const conditions: SQL[] = [eq(tasks.id, taskId), eq(tasks.status, "running")];
+      if (options.workerId) conditions.push(eq(tasks.lockedBy, options.workerId));
+      if (options.leaseToken) conditions.push(eq(tasks.leaseToken, options.leaseToken));
+      if (task.leaseExpiresAt !== null) conditions.push(gte(tasks.leaseExpiresAt, now));
+      const result = ctx.db
         .update(tasks)
         .set({ heartbeatAt: now, leaseExpiresAt: now + leaseMs, updatedAt: now })
-        .where(eq(tasks.id, taskId))
+        .where(and(...conditions))
         .run();
+      if (result.changes === 0) return { ok: false, reason: "lease_expired" };
       return { ok: true, task: get(taskId)! };
     },
 
@@ -188,41 +213,79 @@ export function createTaskService(ctx: ServiceContext) {
       return ctx.db.transaction(() => recoverExpiredInternal(now));
     },
 
-    complete(taskId: string, detail?: unknown, workerId?: string): void {
-      const task = get(taskId);
-      if (task && workerId && task.lockedBy && task.lockedBy !== workerId) {
-        throw new ConflictError("Tarefa pertence a outro lease.", { taskId, owner: task.lockedBy, workerId });
-      }
+    complete(taskId: string, detail?: unknown, lease?: LeaseRef): void {
       const now = ctx.clock();
-      ctx.db
-        .update(tasks)
-        .set({ status: "done", lastError: null, ...clearLease, updatedAt: now })
-        .where(eq(tasks.id, taskId))
-        .run();
+      if (lease) {
+        const result = ctx.db
+          .update(tasks)
+          .set({ status: "done", lastError: null, ...clearLease, updatedAt: now })
+          .where(
+            and(
+              eq(tasks.id, taskId),
+              eq(tasks.status, "running"),
+              eq(tasks.lockedBy, lease.workerId),
+              eq(tasks.leaseToken, lease.leaseToken),
+            ),
+          )
+          .run();
+        if (result.changes === 0) {
+          throw new ConflictError("Tarefa não pertence a este lease (recuperada, cancelada ou concluída).", { taskId });
+        }
+      } else {
+        ctx.db
+          .update(tasks)
+          .set({ status: "done", lastError: null, ...clearLease, updatedAt: now })
+          .where(eq(tasks.id, taskId))
+          .run();
+      }
       recordAudit(ctx, { actor: "system", action: "task.completed", entityType: "task", entityId: taskId, detail });
     },
 
     /** Falha com retry exponencial até maxAttempts; depois marca failed (dead letter). */
-    fail(taskId: string, error: string, workerId?: string): TaskRow | null {
+    fail(taskId: string, error: string, lease?: LeaseRef): TaskRow | null {
       const now = ctx.clock();
       const task = get(taskId);
       if (!task) return null;
-      if (workerId && task.lockedBy && task.lockedBy !== workerId) {
-        throw new ConflictError("Tarefa pertence a outro lease.", { taskId, owner: task.lockedBy, workerId });
+      if (lease) {
+        const matches =
+          task.status === "running" &&
+          task.lockedBy === lease.workerId &&
+          task.leaseToken === lease.leaseToken;
+        if (!matches) {
+          throw new ConflictError("Tarefa não pertence a este lease (recuperada, cancelada ou concluída).", {
+            taskId,
+            status: task.status,
+          });
+        }
       }
       const exhausted = task.attempts >= task.maxAttempts;
       const backoff = Math.min(BACKOFF_BASE_MS * 2 ** Math.max(task.attempts - 1, 0), BACKOFF_MAX_MS);
-      ctx.db
-        .update(tasks)
-        .set({
-          status: exhausted ? "failed" : "pending",
-          lastError: error.slice(0, 2000),
-          dueAt: exhausted ? task.dueAt : now + backoff,
-          ...clearLease,
-          updatedAt: now,
-        })
-        .where(eq(tasks.id, taskId))
-        .run();
+      const values = {
+        status: exhausted ? "failed" : "pending",
+        lastError: error.slice(0, 2000),
+        dueAt: exhausted ? task.dueAt : now + backoff,
+        ...clearLease,
+        updatedAt: now,
+      } as const;
+      if (lease) {
+        const result = ctx.db
+          .update(tasks)
+          .set(values)
+          .where(
+            and(
+              eq(tasks.id, taskId),
+              eq(tasks.status, "running"),
+              eq(tasks.lockedBy, lease.workerId),
+              eq(tasks.leaseToken, lease.leaseToken),
+            ),
+          )
+          .run();
+        if (result.changes === 0) {
+          throw new ConflictError("Tarefa não pertence a este lease (recuperada, cancelada ou concluída).", { taskId });
+        }
+      } else {
+        ctx.db.update(tasks).set(values).where(eq(tasks.id, taskId)).run();
+      }
       recordAudit(ctx, {
         actor: "system",
         action: exhausted ? "task.failed" : "task.retry_scheduled",

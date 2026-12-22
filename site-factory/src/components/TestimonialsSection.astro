@@ -28,7 +28,7 @@ const testimonials = site.content.testimonials;
                 <p class="text-sm leading-relaxed opacity-85">“{testimonial.text}”</p>
                 <footer class="mt-4 text-sm font-semibold">
                   {testimonial.author}
-                  <span class="block text-xs font-normal opacity-60">Fonte: {testimonial.source}</span>
+                  <span class="block text-xs font-normal opacity-75">Fonte: {testimonial.source}</span>
                 </footer>
               </blockquote>
             ))}
@@ -39,7 +39,7 @@ const testimonials = site.content.testimonials;
           <div class="mx-auto mt-10 max-w-3xl text-center">
             <p class="font-heading text-2xl leading-snug md:text-3xl">“{testimonials[0]!.text}”</p>
             <p class="mt-6 text-sm font-semibold">{testimonials[0]!.author}</p>
-            <p class="text-xs opacity-60">Fonte: {testimonials[0]!.source}</p>
+            <p class="text-xs opacity-75">Fonte: {testimonials[0]!.source}</p>
             {testimonials.length > 1 && (
               <div class="mt-10 grid gap-4 text-left sm:grid-cols-2">
                 {testimonials.slice(1, 3).map((testimonial) => (
@@ -60,7 +60,7 @@ const testimonials = site.content.testimonials;
                 <p class="text-sm leading-relaxed opacity-85">“{testimonial.text}”</p>
                 <footer class="mt-4 text-sm font-semibold">
                   {testimonial.author}
-                  <span class="block text-xs font-normal opacity-60">Fonte: {testimonial.source}</span>
+                  <span class="block text-xs font-normal opacity-75">Fonte: {testimonial.source}</span>
                 </footer>
               </blockquote>
             ))}

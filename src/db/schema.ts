@@ -353,6 +353,7 @@ export const tasks = sqliteTable(
     maxAttempts: integer("max_attempts").notNull().default(3),
     lastError: text("last_error"),
     lockedBy: text("locked_by"),
+    leaseToken: text("lease_token"),
     leaseExpiresAt: integer("lease_expires_at"),
     heartbeatAt: integer("heartbeat_at"),
     dedupeKey: text("dedupe_key"),

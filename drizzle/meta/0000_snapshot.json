@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "44ce890a-bf87-4f54-9216-6766cd4950cf",
+  "id": "beffb06a-46aa-48e7-9d17-0dd94fbc3d85",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "audit_log": {
@@ -2231,6 +2231,13 @@
         },
         "locked_by": {
           "name": "locked_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "lease_token": {
+          "name": "lease_token",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

@@ -1,4 +1,6 @@
+import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { tasks } from "../../src/db/schema.js";
 import { createTestServices, type TestServices } from "../helpers/test-services.js";
 
 describe("fila de tarefas (integração SQLite)", () => {
@@ -104,14 +106,51 @@ describe("fila de tarefas (integração SQLite)", () => {
 
   it("valida propriedade do lease em complete, fail e heartbeat", () => {
     const task = ctx.services.tasks.enqueue({ type: "lease.owner", dueAt: 0 });
-    ctx.services.tasks.claimNext(["lease.owner"], 1_000, { workerId: "w1", leaseMs: 10_000 });
+    const claimed = ctx.services.tasks.claimNext(["lease.owner"], 1_000, { workerId: "w1", leaseMs: 10_000 })!;
+    const lease = { workerId: "w1", leaseToken: claimed.leaseToken! };
 
-    expect(() => ctx.services.tasks.complete(task.id, {}, "w2")).toThrow(/outro lease/);
-    expect(() => ctx.services.tasks.fail(task.id, "erro", "w2")).toThrow(/outro lease/);
-    const beat = ctx.services.tasks.heartbeat(task.id, { now: 1_100, workerId: "w2" });
-    expect(beat.ok).toBe(false);
+    expect(() =>
+      ctx.services.tasks.complete(task.id, {}, { workerId: "w2", leaseToken: "forged" }),
+    ).toThrow(/lease/);
+    expect(() =>
+      ctx.services.tasks.fail(task.id, "erro", { workerId: "w2", leaseToken: "forged" }),
+    ).toThrow(/lease/);
 
-    ctx.services.tasks.complete(task.id, {}, "w1");
+    expect(ctx.services.tasks.heartbeat(task.id, { now: 1_100, ...lease }).ok).toBe(true);
+    expect(
+      ctx.services.tasks.heartbeat(task.id, { now: 1_100, workerId: "w1", leaseToken: "forged" }).ok,
+    ).toBe(false);
+
+    ctx.services.tasks.complete(task.id, {}, lease);
     expect(ctx.services.tasks.get(task.id)?.status).toBe("done");
+  });
+
+  it("worker antigo não conclui tarefa após recuperação do lease", () => {
+    const task = ctx.services.tasks.enqueue({ type: "lease.old", dueAt: 0 });
+    const first = ctx.services.tasks.claimNext(["lease.old"], 1_000, { workerId: "w1" })!;
+    // Simula recuperação por outro processo.
+    ctx.services.ctx.db
+      .update(tasks)
+      .set({ status: "pending", lockedBy: null, leaseToken: null, leaseExpiresAt: null })
+      .where(eq(tasks.id, task.id))
+      .run();
+    const second = ctx.services.tasks.claimNext(["lease.old"], 1_100, { workerId: "w2" })!;
+    expect(second.leaseToken).not.toBe(first.leaseToken);
+
+    expect(() =>
+      ctx.services.tasks.complete(task.id, {}, { workerId: "w1", leaseToken: first.leaseToken! }),
+    ).toThrow(/lease/);
+    ctx.services.tasks.complete(task.id, {}, { workerId: "w2", leaseToken: second.leaseToken! });
+    expect(ctx.services.tasks.get(task.id)?.status).toBe("done");
+  });
+
+  it("cancelamento concorrente impede conclusão pelo worker", () => {
+    const task = ctx.services.tasks.enqueue({ type: "lease.cancel", dueAt: 0 });
+    const claimed = ctx.services.tasks.claimNext(["lease.cancel"], 1_000, { workerId: "w1" })!;
+    ctx.services.tasks.cancel(task.id, "handoff");
+    expect(() =>
+      ctx.services.tasks.complete(task.id, {}, { workerId: "w1", leaseToken: claimed.leaseToken! }),
+    ).toThrow(/lease/);
+    expect(ctx.services.tasks.get(task.id)?.status).toBe("cancelled");
   });
 });

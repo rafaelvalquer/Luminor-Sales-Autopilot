@@ -435,17 +435,75 @@ export function createConversationService(ctx: ServiceContext, deps: { tasks: Ta
     },
 
     /** Cancela uma mensagem pendente (bloqueio de envio, handoff, opt-out). */
-    cancelMessage(messageId: string, reason: string): void {
+    cancelMessage(messageId: string, reason: string, options: { cancelTask?: boolean } = {}): void {
       const message = getMessage(messageId);
+      if (message.status === "sending") {
+        // Já há uma chamada externa em andamento: não é seguro cancelar.
+        recordAudit(ctx, {
+          actor: "system",
+          action: "message.cancel_skipped_in_flight",
+          entityType: "message",
+          entityId: messageId,
+          detail: { reason },
+        });
+        return;
+      }
       if (message.status !== "queued") return;
       ctx.db.update(messages).set({ status: "cancelled" }).where(eq(messages.id, messageId)).run();
-      deps.tasks.cancelByDedupeKey(`whatsapp.send:${messageId}`, reason);
+      if (options.cancelTask !== false) {
+        deps.tasks.cancelByDedupeKey(`whatsapp.send:${messageId}`, reason);
+      }
       recordAudit(ctx, {
         actor: "system",
         action: "message.cancelled",
         entityType: "message",
         entityId: messageId,
         detail: { reason },
+      });
+    },
+
+    getMessageStatus(messageId: string): string {
+      return getMessage(messageId).status;
+    },
+
+    /**
+     * Marca atomicamente a mensagem como "sending" ANTES da chamada externa.
+     * Se o processo morrer depois, a mensagem será reconciliada e nunca reenviada às cegas.
+     */
+    beginSend(messageId: string): { started: boolean; status: string } {
+      getMessage(messageId);
+      const result = ctx.db
+        .update(messages)
+        .set({ status: "sending" })
+        .where(and(eq(messages.id, messageId), eq(messages.status, "queued")))
+        .run();
+      if (result.changes > 0) {
+        recordAudit(ctx, {
+          actor: "whatsapp-gateway",
+          action: "message.send_started",
+          entityType: "message",
+          entityId: messageId,
+        });
+        return { started: true, status: "sending" };
+      }
+      return { started: false, status: getMessage(messageId).status };
+    },
+
+    /** Falha temporária conhecida (não saiu): volta para a fila. */
+    requeueMessage(messageId: string, reason: string): void {
+      const message = getMessage(messageId);
+      if (message.status !== "sending") return;
+      ctx.db
+        .update(messages)
+        .set({ status: "queued" })
+        .where(and(eq(messages.id, messageId), eq(messages.status, "sending")))
+        .run();
+      recordAudit(ctx, {
+        actor: "whatsapp-gateway",
+        action: "message.requeued",
+        entityType: "message",
+        entityId: messageId,
+        detail: { reason: reason.slice(0, 500) },
       });
     },
 
