@@ -11,6 +11,7 @@ export interface WhatsAppRuntime {
   stop(): Promise<void>;
   status(): WhatsAppStatus & { enabled: true; workerRunning: boolean };
   isRegisteredNumber(phoneE164: string): Promise<boolean>;
+  ownNumber(): string | null;
 }
 
 export interface WhatsAppRuntimeDeps {
@@ -67,5 +68,6 @@ export function createWhatsAppRuntime(deps: WhatsAppRuntimeDeps): WhatsAppRuntim
     },
     status: () => ({ ...channel.status(), enabled: true, workerRunning: true }),
     isRegisteredNumber: (phoneE164: string) => channel.isRegisteredNumber(phoneE164),
+    ownNumber: () => channel.ownNumber(),
   };
 }

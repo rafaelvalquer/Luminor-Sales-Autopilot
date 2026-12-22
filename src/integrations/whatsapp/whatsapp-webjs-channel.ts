@@ -220,6 +220,11 @@ export function createWhatsAppWebJsChannel(options: WhatsAppWebJsOptions): Commu
       return Boolean(numberId);
     },
 
+    ownNumber(): string | null {
+      const user = client?.info?.wid?.user;
+      return user ? normalizePhoneE164BR(user) : null;
+    },
+
     onInbound(handler): void {
       inboundHandler = handler;
     },

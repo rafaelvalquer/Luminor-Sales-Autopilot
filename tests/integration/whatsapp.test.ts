@@ -104,6 +104,7 @@ describe("gateway WhatsApp (ingestão + worker com canal fake)", () => {
     expect(channel.sent[0]?.text).toBe("Olá cliente");
     expect(ctx.services.tasks.get(queued.task.id)?.status).toBe("done");
     expect(ctx.services.conversations.listMessages(conversation.id)[0]?.status).toBe("sent");
+    expect(ctx.services.conversations.getConversation(conversation.id).lastMessageAt).toBeTruthy();
   });
 
   it("revalida antes de enviar: conversa pausada cancela a mensagem", async () => {

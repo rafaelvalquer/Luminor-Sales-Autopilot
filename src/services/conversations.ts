@@ -537,6 +537,11 @@ export function createConversationService(
         .where(eq(messages.id, messageId))
         .run();
       recordAudit(ctx, { actor: "whatsapp-gateway", action: "message.sent", entityType: "message", entityId: messageId, detail: { externalId } });
+      ctx.db
+        .update(conversations)
+        .set({ lastMessageAt: message.createdAt, updatedAt: now })
+        .where(eq(conversations.id, message.conversationId))
+        .run();
       return getMessage(messageId);
     },
 

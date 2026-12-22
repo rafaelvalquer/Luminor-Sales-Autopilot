@@ -59,6 +59,8 @@ export interface CommunicationChannel {
   sendText(input: SendTextInput): Promise<SendTextResult>;
   /** Verifica se o número possui WhatsApp (não envia mensagem). */
   isRegisteredNumber(phoneE164: string): Promise<boolean>;
+  /** Número da própria conta conectada (E.164), quando disponível. */
+  ownNumber(): string | null;
   onInbound(handler: (message: InboundWhatsAppMessage) => Promise<void>): void;
   onAck(handler: (event: AckEvent) => void): void;
 }

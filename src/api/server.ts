@@ -21,6 +21,7 @@ export interface WhatsAppControl {
   start(): Promise<void>;
   stop(): Promise<void>;
   isRegisteredNumber(phoneE164: string): Promise<boolean>;
+  ownNumber(): string | null;
 }
 
 export interface ApiDeps {
@@ -148,6 +149,13 @@ export async function buildApiServer(deps: ApiDeps) {
           workerRunning: false,
         },
   );
+
+  /** Conta conectada (para homologação segura no próprio número). */
+  app.get("/internal/whatsapp/account", { preHandler: requireOperator }, async () => {
+    const number = deps.whatsapp?.ownNumber() ?? null;
+    const masked = number ? `${number.slice(0, 5)}****${number.slice(-4)}` : null;
+    return { enabled: Boolean(deps.whatsapp), number, masked };
+  });
 
   app.post("/internal/whatsapp/start", { preHandler: requireOperator }, async (_request, reply) => {
     if (!deps.whatsapp) {

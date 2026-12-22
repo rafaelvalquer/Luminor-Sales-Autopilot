@@ -15,6 +15,7 @@ export class FakeCommunicationChannel implements CommunicationChannel {
   failNext = false;
   nextError: Error | null = null;
   readonly registeredNumbers = new Set<string>();
+  ownNumberValue: string | null = null;
   private inboundHandler: ((message: InboundWhatsAppMessage) => Promise<void>) | null = null;
   private ackHandler: ((event: AckEvent) => void) | null = null;
   private state: WhatsAppStatus = {
@@ -57,6 +58,10 @@ export class FakeCommunicationChannel implements CommunicationChannel {
 
   async isRegisteredNumber(phoneE164: string): Promise<boolean> {
     return this.registeredNumbers.has(phoneE164);
+  }
+
+  ownNumber(): string | null {
+    return this.ownNumberValue;
   }
 
   onInbound(handler: (message: InboundWhatsAppMessage) => Promise<void>): void {
