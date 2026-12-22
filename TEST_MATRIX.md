@@ -1,7 +1,7 @@
 # TEST_MATRIX.md
 
 **Execução:** `npm test` (Vitest) e `npm run typecheck`.
-**Último resultado:** 32 arquivos, 244 testes, todos passando (2026-12-22).
+**Último resultado:** 33 arquivos, 251 testes, todos passando (2026-12-22).
 
 ## Testes automatizados
 
@@ -29,6 +29,7 @@
 | `tests/integration/campaign-automation.test.ts` | Integração | Resposta automática/ausência/bot não contam; recusa e opt-out; número inválido; sem resposta reconcilia para aguardando; interesse estabelece uma vez; duplicidade; resposta neutra; meta atingida mantém negociações; retomada em outro processo; lote contínuo com dedupe/limites; ingestão real do WhatsApp | ✅ |
 | `tests/integration/whatsapp-verification.test.ts` | Integração | Verificação de número pelo worker, estado inválido, ack de entrega/leitura monotônico, estados de contato (autorização, envio, resposta, conversa) | ✅ |
 | `tests/unit/gateway-control.test.ts` | Unitário | Cliente local de status/página QR com token operacional, erro HTTP estruturado e exigência de token | ✅ |
+| `tests/unit/identity-disclosure.test.ts` | Unitário | Detecção de pergunta de identidade (Rafael/humano/bot), não confundir dúvida comercial, resposta honesta que nunca afirma ser o Rafael | ✅ |
 | `tests/unit/prospecting-sources.test.ts` | Unitário | Mapeamento de segmentos OSM, consulta Overpass, parsing/dedupe, fallback entre endpoints, Google Places (corpo, parsing, chave, headers) | ✅ |
 | `tests/unit/website-analyzer.test.ts` | Segurança/Unitário | Bloqueio SSRF, site moderno/antigo, redirect privado, falha de rede, limite de HTML | ✅ |
 | `tests/integration/prospecting.test.ts` | Integração | Busca com fonte fake, análise de presença, score, duplicidade, registro em lote/dedupe, fonte desconhecida | ✅ |

@@ -23,6 +23,7 @@ A tag `v1.0.0-rc.1` ainda **não** foi criada: ver `RELEASE_CHECKLIST.md`.
 - Cliente MCP local para status do gateway e geração da página de conexão (QR).
 - Primeiro contato comercial iniciado pelo Codex (`conversation_start_outreach`) sem depender de mensagem recebida ou histórico.
 - Autorização operacional persistente do Rafael (`outreach.autonomy`) separada da autorização do destinatário.
+- Detecção de perguntas de identidade com resposta honesta e natural sugerida no contexto e na caixa de retomada; o agente mantém o estilo do Rafael sem se passar por ele.
 - Gateway WhatsApp com ingestão, outbox, lease/heartbeat, reconciliação de envios incertos.
 - Brand Intelligence versionada com origem, evidência e confiança por fato.
 - Prospecção OpenStreetMap/Overpass e adaptador Google Places; análise de presença digital com SSRF básico.

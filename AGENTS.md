@@ -83,6 +83,7 @@ oportunidades para, mas as negociações abertas continuam. A fonte executável 
 - Respeitar imediatamente recusa, "pare", "não quero", bloqueio → marcar `do_not_contact`.
 - Envio somente com autorização de contato registrada e sem pausa manual na conversa.
 - Em assunto de pagamento, seja transparente: o comprovante é registrado e a confirmação é conferida manualmente pela equipe.
+- Perguntas de identidade ("é você, Rafael?", "é humano?", "é um robô?") têm prioridade: responder com honestidade e leveza usando `identityDisclosure` do contexto; nunca personificar o Rafael.
 - Abordagens são individuais e personalizadas; nada de mensagem genérica em massa, pressão ou urgência falsa.
 - Não implementar mecanismos para contornar bloqueios, limites ou proteções anti-spam do WhatsApp.
 
