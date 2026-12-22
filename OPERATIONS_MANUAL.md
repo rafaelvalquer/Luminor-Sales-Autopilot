@@ -14,11 +14,12 @@ Manual de instalação e operação local do Luminor Sales Autopilot (Windows 11
 ```powershell
 git clone https://github.com/rafaelvalquer/Luminor-Sales-Autopilot.git
 cd Luminor-Sales-Autopilot
-powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1
+npm run install:app
 ```
 
-O instalador verifica o Node, roda `npm install`, cria `.env` a partir de `.env.example` com tokens
-operacional e administrativo aleatórios, cria `data/`, aplica migrações, roda typecheck e testes.
+O instalador (`scripts/install.ps1`) verifica o Node, roda `npm ci`, instala a Site Factory,
+detecta Chrome/Edge para o WhatsApp, cria `.env` com tokens operacional e administrativo,
+aplica migrações, gera `data/codex-mcp-config.json` e valida com typecheck + testes.
 
 Manual equivalente:
 
@@ -29,6 +30,21 @@ npm run db:migrate
 npm run typecheck
 npm test
 ```
+
+## Serviços (PowerShell)
+
+```powershell
+npm run doctor      # diagnóstico de ambiente e integrações
+npm run app:start   # inicia a API (e o WhatsApp, se habilitado) em segundo plano
+npm run app:stop    # encerra o processo iniciado pelo app:start
+npm run backup      # backup consistente do SQLite (-IncludeMedia para mídias)
+npm run restore -- -BackupFile backups\luminor-backup-XXXX.zip
+```
+
+- `doctor` verifica Node, tokens, PIX (mascarado), banco (integridade/WAL/migrações), Site Factory,
+  Chrome/Edge, sessão do WhatsApp e espaço em disco.
+- `app:start` grava PID em `data/run/api.pid` e logs em `data/logs/`.
+- `restore` exige serviços parados (ou `-Force`), salva o banco atual antes de restaurar e valida a integridade.
 
 ## Configuração (`.env`)
 

@@ -17,7 +17,13 @@
     "test:watch": "vitest",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/migrate-cli.ts",
-    "netlify:login": "powershell -ExecutionPolicy Bypass -File ./scripts/netlify-login.ps1"
+    "netlify:login": "powershell -ExecutionPolicy Bypass -File ./scripts/netlify-login.ps1",
+    "app:start": "powershell -ExecutionPolicy Bypass -File ./scripts/start.ps1",
+    "app:stop": "powershell -ExecutionPolicy Bypass -File ./scripts/stop.ps1",
+    "backup": "powershell -ExecutionPolicy Bypass -File ./scripts/backup.ps1",
+    "restore": "powershell -ExecutionPolicy Bypass -File ./scripts/restore.ps1",
+    "doctor": "powershell -ExecutionPolicy Bypass -File ./scripts/doctor.ps1",
+    "install:app": "powershell -ExecutionPolicy Bypass -File ./scripts/install.ps1"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.0",

@@ -1,5 +1,6 @@
-import { Client, LocalAuth, type Message } from "whatsapp-web.js";
+import { createRequire } from "node:module";
 import qrcodeTerminal from "qrcode-terminal";
+import type { Client as WhatsAppClient, Message } from "whatsapp-web.js";
 import { ExternalServiceError } from "../../core/errors.js";
 import { normalizePhoneE164BR } from "../../core/phone.js";
 import type { Logger } from "../../logger.js";
@@ -11,6 +12,9 @@ import type {
   SendTextResult,
   WhatsAppStatus,
 } from "./channel.js";
+
+// whatsapp-web.js é CommonJS: import nomeado quebra no ESM do Node.
+const require = createRequire(import.meta.url);
 
 export interface WhatsAppWebJsOptions {
   sessionPath: string;
@@ -27,7 +31,7 @@ const RECONNECT_MAX_MS = 60_000;
  * Sem mecanismos de evasão: apenas sessão autenticada pelo QR do próprio número.
  */
 export function createWhatsAppWebJsChannel(options: WhatsAppWebJsOptions): CommunicationChannel {
-  let client: Client | null = null;
+  let client: WhatsAppClient | null = null;
   let inboundHandler: ((message: InboundWhatsAppMessage) => Promise<void>) | null = null;
   let reconnectTimer: NodeJS.Timeout | null = null;
   let reconnectAttempts = 0;
@@ -103,14 +107,15 @@ export function createWhatsAppWebJsChannel(options: WhatsAppWebJsOptions): Commu
     stopping = false;
     setStatus({ state: "initializing", qr: null, lastError: null });
 
-    const puppeteerOptions: NonNullable<ConstructorParameters<typeof Client>[0]["puppeteer"]> = {
+    const wweb = require("whatsapp-web.js") as typeof import("whatsapp-web.js");
+    const puppeteerOptions: NonNullable<ConstructorParameters<typeof wweb.Client>[0]["puppeteer"]> = {
       headless: true,
       args: ["--no-sandbox", "--disable-setuid-sandbox"],
     };
     if (options.chromiumPath) puppeteerOptions.executablePath = options.chromiumPath;
 
-    const instance = new Client({
-      authStrategy: new LocalAuth({ dataPath: options.sessionPath }),
+    const instance = new wweb.Client({
+      authStrategy: new wweb.LocalAuth({ dataPath: options.sessionPath }),
       puppeteer: puppeteerOptions,
     });
     client = instance;
