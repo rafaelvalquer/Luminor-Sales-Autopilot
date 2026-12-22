@@ -9,6 +9,7 @@ import {
   type CampaignGoalStatus,
   type CampaignLimits,
 } from "../domain/campaign-goal.js";
+import { parseCampaignConfig, type CampaignConfig } from "../domain/campaign-config.js";
 import {
   CAMPAIGN_PLAYBOOK,
   CAMPAIGN_STAGES,
@@ -53,6 +54,7 @@ import {
 import { recordAudit, recordEvent } from "./audit.js";
 import type { CampaignService } from "./campaigns.js";
 import type { ServiceContext } from "./context.js";
+import type { ConversationService } from "./conversations.js";
 import type { LeadService } from "./leads.js";
 import type { ProspectingService } from "./prospecting.js";
 
@@ -82,11 +84,6 @@ export interface CampaignActionItem {
   attemptCount: number;
   checkpoint: CampaignCheckpoint | null;
   action: PlaybookEntry;
-}
-
-export interface CampaignConfig {
-  limits: CampaignLimits;
-  targets: { cities: string[]; segments: string[]; sources: string[] };
 }
 
 export interface CampaignBatchResult {
@@ -164,7 +161,12 @@ function percent(numerator: number, denominator: number): number | null {
 
 export function createCampaignRunnerService(
   ctx: ServiceContext,
-  deps: { campaigns: CampaignService; prospecting?: ProspectingService; leads?: LeadService },
+  deps: {
+    campaigns: CampaignService;
+    prospecting?: ProspectingService;
+    leads?: LeadService;
+    conversations?: ConversationService;
+  },
 ) {
   function getCampaign(campaignId: string) {
     return deps.campaigns.get(campaignId);
@@ -267,17 +269,10 @@ export function createCampaignRunnerService(
   /** Configuração persistida da campanha (limites e alvos de pesquisa). */
   function readConfig(campaignId: string): CampaignConfig {
     const campaign = getCampaign(campaignId);
-    const raw = parseJson<Record<string, unknown>>(campaign.limitsJson, {});
-    const nestedLimits = (raw.limits ?? raw) as Partial<CampaignLimits>;
-    const targets = (raw.targets ?? {}) as { cities?: string[]; segments?: string[]; sources?: string[] };
-    return {
-      limits: mergeCampaignLimits(nestedLimits),
-      targets: {
-        cities: (targets.cities ?? []).filter(Boolean),
-        segments: (targets.segments ?? []).filter(Boolean),
-        sources: (targets.sources ?? []).filter(Boolean),
-      },
-    };
+    return parseCampaignConfig(campaign.limitsJson, {
+      city: campaign.targetCity,
+      segment: campaign.targetSegment,
+    });
   }
 
   /**
@@ -841,6 +836,95 @@ export function createCampaignRunnerService(
     });
   }
 
+  function blockLeadInternal(input: { campaignId: string; leadId: string; reason: string; actor?: string }) {
+    getCampaign(input.campaignId);
+    const row = getCampaignLead(input.campaignId, input.leadId);
+    const now = ctx.clock();
+    const checkpoint: CampaignCheckpoint = parseCheckpoint(row.checkpointJson) ?? {
+      stage: (normalizeOutreachStage(row.stage) ?? row.stage) as CampaignStage,
+      evidence: {},
+      note: null,
+      updatedAt: now,
+      history: [],
+    };
+    checkpoint.blocked = { reason: input.reason, at: now, by: input.actor ?? "codex" };
+    checkpoint.updatedAt = now;
+    ctx.db
+      .update(campaignLeads)
+      .set({ checkpointJson: JSON.stringify(checkpoint), lastError: input.reason, updatedAt: now })
+      .where(eq(campaignLeads.id, row.id))
+      .run();
+    recordActivity({
+      campaignId: input.campaignId,
+      campaignLeadId: row.id,
+      leadId: input.leadId,
+      type: "blocked",
+      detail: { reason: input.reason, by: input.actor ?? "codex" },
+    });
+    recordAudit(ctx, {
+      actor: input.actor ?? "codex",
+      action: "campaign.lead_blocked",
+      entityType: "campaign_lead",
+      entityId: row.id,
+      detail: { campaignId: input.campaignId, leadId: input.leadId, reason: input.reason },
+    });
+    return ctx.db.select().from(campaignLeads).where(eq(campaignLeads.id, row.id)).get()!;
+  }
+
+  /**
+   * Registra o motivo de uma falha de abordagem no estado da campanha:
+   * inválido vira contato inválido; DNC vira recusa; falta de autorização
+   * fica aguardando consentimento (bloqueado), sem parar a campanha.
+   */
+  function recordOutreachFailure(input: { leadId: string; code: string | null; error: string }) {
+    const rows = ctx.db.select().from(campaignLeads).where(eq(campaignLeads.leadId, input.leadId)).all();
+    const recorded: Array<{ campaignId: string; outcome: string }> = [];
+    for (const row of rows) {
+      const stage = (normalizeOutreachStage(row.stage) ?? row.stage) as CampaignStage;
+      if (isTerminalCampaignStage(stage)) continue;
+      let outcome = "error_recorded";
+      if (input.code === "whatsapp_invalid") {
+        try {
+          advanceRow({ campaignId: row.campaignId, row, to: "invalid_contact", automatic: true, note: input.error });
+          outcome = "invalid_contact";
+        } catch {
+          /* mantém o erro registrado */
+        }
+      } else if (input.code === "do_not_contact") {
+        try {
+          advanceRow({ campaignId: row.campaignId, row, to: "refused", automatic: true, note: input.error });
+          outcome = "refused";
+        } catch {
+          /* mantém o erro registrado */
+        }
+      } else if (input.code === "recipient_authorization_missing") {
+        blockLeadInternal({
+          campaignId: row.campaignId,
+          leadId: input.leadId,
+          reason: "Aguardando autorização do destinatário para comunicação comercial.",
+          actor: "campaign",
+        });
+        outcome = "awaiting_consent";
+      }
+      if (outcome === "error_recorded") {
+        ctx.db
+          .update(campaignLeads)
+          .set({ lastError: input.error.slice(0, 1_000), updatedAt: ctx.clock() })
+          .where(eq(campaignLeads.id, row.id))
+          .run();
+      }
+      recordActivity({
+        campaignId: row.campaignId,
+        campaignLeadId: row.id,
+        leadId: input.leadId,
+        type: "outreach_failed",
+        detail: { code: input.code, error: input.error.slice(0, 500), outcome },
+      });
+      recorded.push({ campaignId: row.campaignId, outcome });
+    }
+    return recorded;
+  }
+
   return {
     playbook() {
       return CAMPAIGN_STAGES.map((stage) => CAMPAIGN_PLAYBOOK[stage]);
@@ -1202,39 +1286,27 @@ export function createCampaignRunnerService(
     },
 
     /** Bloqueia o lead na campanha (falta de dado, erro externo, revisão humana). */
-    blockLead(input: { campaignId: string; leadId: string; reason: string; actor?: string }) {
-      getCampaign(input.campaignId);
-      const row = getCampaignLead(input.campaignId, input.leadId);
-      const now = ctx.clock();
-      const checkpoint: CampaignCheckpoint = parseCheckpoint(row.checkpointJson) ?? {
-        stage: (normalizeOutreachStage(row.stage) ?? row.stage) as CampaignStage,
-        evidence: {},
-        note: null,
-        updatedAt: now,
-        history: [],
-      };
-      checkpoint.blocked = { reason: input.reason, at: now, by: input.actor ?? "codex" };
-      checkpoint.updatedAt = now;
-      ctx.db
-        .update(campaignLeads)
-        .set({ checkpointJson: JSON.stringify(checkpoint), lastError: input.reason, updatedAt: now })
-        .where(eq(campaignLeads.id, row.id))
-        .run();
-      recordActivity({
-        campaignId: input.campaignId,
-        campaignLeadId: row.id,
-        leadId: input.leadId,
-        type: "blocked",
-        detail: { reason: input.reason, by: input.actor ?? "codex" },
-      });
-      recordAudit(ctx, {
-        actor: input.actor ?? "codex",
-        action: "campaign.lead_blocked",
-        entityType: "campaign_lead",
-        entityId: row.id,
-        detail: { campaignId: input.campaignId, leadId: input.leadId, reason: input.reason },
-      });
-      return ctx.db.select().from(campaignLeads).where(eq(campaignLeads.id, row.id)).get()!;
+    blockLead: blockLeadInternal,
+
+    /**
+     * Primeira abordagem em lote com tratamento automático de falhas por lead.
+     * Um lead inelegível nunca interrompe os demais.
+     */
+    outreachBatch(input: { items: Array<{ leadId: string; body: string }> }) {
+      if (!deps.conversations) throw new ValidationError("Serviço de conversas não configurado.");
+      const results = deps.conversations.startOutreachBatch(input);
+      const failures = results
+        .filter((result) => !result.ok)
+        .map((result) => ({
+          leadId: result.leadId,
+          code: result.code ?? null,
+          recorded: recordOutreachFailure({
+            leadId: result.leadId,
+            code: result.code ?? null,
+            error: result.error,
+          }),
+        }));
+      return { results, failures };
     },
 
     /** Retoma um lead bloqueado, preservando o histórico. */

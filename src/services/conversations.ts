@@ -1,14 +1,15 @@
-import { and, desc, eq, gt, gte, inArray, type SQL } from "drizzle-orm";
-import { AuthorizationError, BusinessRuleError, NotFoundError, ValidationError } from "../core/errors.js";
+import { and, desc, eq, gt, inArray, type SQL } from "drizzle-orm";
+import { AuthorizationError, BusinessRuleError, LuminorError, NotFoundError, ValidationError } from "../core/errors.js";
 import { ID_PREFIX, newId } from "../core/ids.js";
 import { detectOptOut } from "../core/opt-out.js";
 import { sanitizeInboundText } from "../core/untrusted-text.js";
-import { canAutoReply, isCodexAccessible } from "../domain/contact-classification.js";
+import { isCodexAccessible } from "../domain/contact-classification.js";
 import { buildIdentityDisclosure } from "../domain/identity-disclosure.js";
 import { classifyInboundResponse } from "../domain/response-classification.js";
 import { conversations, leads, messages } from "../db/schema.js";
 import { recordAudit, recordEvent } from "./audit.js";
 import type { ServiceContext } from "./context.js";
+import type { OutreachPolicyService } from "./outreach-policy.js";
 import type { SettingsService } from "./settings.js";
 import type { TaskRow, TaskService } from "./tasks.js";
 
@@ -57,7 +58,7 @@ export interface IngestInboundResult {
 
 export function createConversationService(
   ctx: ServiceContext,
-  deps: { tasks: TaskService; settings?: SettingsService },
+  deps: { tasks: TaskService; settings: SettingsService; policy: OutreachPolicyService },
 ) {
   function getLead(leadId: string) {
     const lead = ctx.db.select().from(leads).where(eq(leads.id, leadId)).get();
@@ -192,12 +193,10 @@ export function createConversationService(
       if (message.status !== "queued") throw new AuthorizationError(`Mensagem não está pendente (status ${message.status}).`);
       const conversation = getConversation(message.conversationId);
       const lead = getLead(conversation.leadId);
-      if (conversation.status !== "open") throw new AuthorizationError("Conversa não está aberta para envio.");
-      if (lead.doNotContact) throw new AuthorizationError("Lead marcado do_not_contact.");
-      if (!isCodexAccessible(lead.classification, lead.codexAccessBlocked)) {
-        throw new AuthorizationError("Contato pessoal, não classificado ou bloqueado.");
+      const decision = deps.policy.canContinue(lead.id, conversation.id);
+      if (!decision.allowed) {
+        throw new AuthorizationError(decision.reason, { code: decision.code, ...(decision.details ?? {}) });
       }
-      if (!lead.contactAuthorized) throw new AuthorizationError("Contato não autorizado.");
       return { message, conversation, lead };
     },
 
@@ -344,25 +343,9 @@ export function createConversationService(
     queueReply(input: QueueReplyInput): { message: MessageRow; task: TaskRow } {
       const conversation = getConversation(input.conversationId);
       const lead = getLead(conversation.leadId);
-      if (lead.doNotContact) {
-        throw new AuthorizationError("Lead marcado do_not_contact: envio bloqueado.");
-      }
-      if (!isCodexAccessible(lead.classification, lead.codexAccessBlocked)) {
-        throw new AuthorizationError("Contato pessoal, não classificado ou bloqueado: o Codex não pode responder.");
-      }
-      if (!canAutoReply(lead.classification, lead.contactAuthorized)) {
-        throw new AuthorizationError("Contato não autorizado para este lead. Registre a autorização antes de enviar.");
-      }
-      if (conversation.status !== "open") {
-        const label =
-          conversation.status === "paused"
-            ? "pausada"
-            : conversation.status === "human"
-              ? "em atendimento humano"
-              : conversation.status === "closed"
-                ? "encerrada"
-                : conversation.status;
-        throw new AuthorizationError(`Conversa está ${label}: envio bloqueado até retomada.`);
+      const decision = deps.policy.canContinue(lead.id, conversation.id);
+      if (!decision.allowed) {
+        throw new AuthorizationError(decision.reason, { code: decision.code, ...(decision.details ?? {}) });
       }
       const sanitized = sanitizeInboundText(input.body);
       if (sanitized.text.length === 0) throw new ValidationError("Mensagem vazia.");
@@ -424,76 +407,32 @@ export function createConversationService(
      */
     startOutreach(input: StartOutreachInput) {
       const lead = getLead(input.leadId);
-      const autonomy = deps.settings?.getOutreachAutonomy();
-      if (!autonomy?.enabled) {
-        throw new AuthorizationError(
-          "Autorização operacional do Rafael não concedida para abordagens automáticas. Peça a concessão uma única vez no painel/API administrativa.",
-        );
-      }
-      if (lead.doNotContact) {
-        throw new AuthorizationError("Lead marcado do_not_contact: primeira abordagem bloqueada.");
-      }
-      if (!isCodexAccessible(lead.classification, lead.codexAccessBlocked)) {
-        throw new AuthorizationError("Contato pessoal, não classificado ou bloqueado: abordagem não permitida.");
-      }
-      if (!canAutoReply(lead.classification, lead.contactAuthorized)) {
-        throw new AuthorizationError(
-          "Autorização do destinatário não registrada. Registre a autorização antes da primeira mensagem.",
-        );
-      }
-      if (lead.whatsappStatus === "invalid") {
-        throw new AuthorizationError("Número sem WhatsApp (inválido): primeira abordagem bloqueada.");
-      }
-      if (lead.whatsappStatus !== "available") {
-        throw new AuthorizationError(
-          "WhatsApp ainda não validado. Use whatsapp_validate_number e aguarde a verificação do worker antes de abordar.",
-        );
-      }
-
-      const priorOutbound = ctx.db
-        .select()
-        .from(messages)
-        .where(and(eq(messages.leadId, lead.id), eq(messages.direction, "outbound")))
-        .orderBy(desc(messages.createdAt))
-        .all();
-      const uncertain = priorOutbound.find((message) => message.status === "unknown");
-      if (uncertain) {
-        throw new BusinessRuleError(
-          "Existe um envio anterior com resultado incerto. Reconcilie com message_reconcile_send antes de nova abordagem.",
-          { messageId: uncertain.id },
-        );
-      }
-      const pending = priorOutbound.find((message) => ["queued", "sending"].includes(message.status));
-      if (pending) {
-        return { conversation: ensureConversation(lead.id, "whatsapp"), message: pending, task: null, existing: true };
-      }
-      if (priorOutbound.length > 0) {
-        throw new BusinessRuleError(
-          "Primeiro contato já realizado para este lead. Continue pela conversa existente (follow-up/negociação).",
-          { messageId: priorOutbound[0]!.id, status: priorOutbound[0]!.status },
-        );
-      }
-
-      const now = ctx.clock();
-      const sentLastHour = ctx.db
-        .select({ id: messages.id })
-        .from(messages)
-        .where(and(eq(messages.direction, "outbound"), gte(messages.createdAt, now - 3_600_000)))
-        .all().length;
-      if (sentLastHour >= autonomy.maxPerHour) {
-        throw new BusinessRuleError("Limite de abordagens por hora atingido.", {
-          maxPerHour: autonomy.maxPerHour,
-        });
-      }
-      const sentLastDay = ctx.db
-        .select({ id: messages.id })
-        .from(messages)
-        .where(and(eq(messages.direction, "outbound"), gte(messages.createdAt, now - 86_400_000)))
-        .all().length;
-      if (sentLastDay >= autonomy.maxPerDay) {
-        throw new BusinessRuleError("Limite de abordagens por dia atingido.", {
-          maxPerDay: autonomy.maxPerDay,
-        });
+      const decision = deps.policy.canInitiate(lead.id);
+      if (!decision.allowed) {
+        if (decision.code === "prior_outreach_pending") {
+          const pending = ctx.db
+            .select()
+            .from(messages)
+            .where(and(eq(messages.leadId, lead.id), eq(messages.direction, "outbound"), inArray(messages.status, ["queued", "sending"])))
+            .orderBy(desc(messages.createdAt))
+            .limit(1)
+            .get();
+          if (pending) {
+            return { conversation: ensureConversation(lead.id, "whatsapp"), message: pending, task: null, existing: true };
+          }
+        }
+        const businessCodes = new Set([
+          "prior_outreach_exists",
+          "prior_send_uncertain",
+          "attempt_limit",
+          "campaign_limit",
+          "rate_limited_hour",
+          "rate_limited_day",
+        ]);
+        if (businessCodes.has(decision.code)) {
+          throw new BusinessRuleError(decision.reason, { code: decision.code, ...(decision.details ?? {}) });
+        }
+        throw new AuthorizationError(decision.reason, { code: decision.code, ...(decision.details ?? {}) });
       }
 
       const conversation = ensureConversation(lead.id, "whatsapp");
@@ -543,9 +482,11 @@ export function createConversationService(
             taskId: result.task?.id ?? null,
           };
         } catch (error) {
+          const details = error instanceof LuminorError ? (error.details as { code?: string } | undefined) : undefined;
           return {
             leadId: item.leadId,
             ok: false as const,
+            code: details?.code ?? null,
             error: error instanceof Error ? error.message : String(error),
           };
         }

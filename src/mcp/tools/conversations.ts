@@ -1,9 +1,32 @@
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { OUTREACH_ACTIONS } from "../../domain/outreach-policy.js";
 import type { Services } from "../../services/app.js";
 import { runTool } from "../result.js";
 
 export function registerConversationTools(server: McpServer, services: Services): void {
+  server.registerTool(
+    "outreach_policy_check",
+    {
+      description:
+        "Avalia a elegibilidade de comunicação sem enviar nada: initiate_outreach (primeira abordagem), continue_negotiation ou reply_inbound. Retorna permitido + código + motivo específico (autonomia operacional, classificação, WhatsApp, autorização do destinatário, bloqueio, recusa, atendimento humano, limites, duplicidade).",
+      inputSchema: {
+        leadId: z.string().min(1),
+        action: z.enum(OUTREACH_ACTIONS),
+        conversationId: z.string().optional(),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ leadId, action, conversationId }) =>
+      runTool(() =>
+        services.outreachPolicy.evaluate({
+          leadId,
+          action,
+          ...(conversationId ? { conversationId } : {}),
+        }),
+      ),
+  );
+
   server.registerTool(
     "conversation_list",
     {
@@ -125,7 +148,7 @@ export function registerConversationTools(server: McpServer, services: Services)
           .max(20),
       },
     },
-    async (args) => runTool(() => services.conversations.startOutreachBatch(args)),
+    async (args) => runTool(() => services.campaignRunner.outreachBatch(args)),
   );
 
   server.registerTool(

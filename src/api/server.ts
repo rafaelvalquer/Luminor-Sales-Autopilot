@@ -363,6 +363,114 @@ export async function buildApiServer(deps: ApiDeps) {
     return { ok: true, protocol, leadId: lead.id, message: "Recebemos seu pedido. A Luminor vai te chamar no WhatsApp." };
   });
 
+  const contactImportSchema = z.object({
+    contacts: z
+      .array(
+        z.object({
+          companyName: z.string().trim().min(2).max(200),
+          phone: z.string().trim().min(1).max(40),
+          contactName: z.string().trim().max(120).optional(),
+          city: z.string().trim().max(120).optional(),
+          segment: z.string().trim().max(120).optional(),
+          websiteUrl: z.string().trim().max(500).optional(),
+          /** Origem do contato: indicacao, cliente_existente, base_autorizada, formulario... */
+          source: z.string().trim().min(2).max(120),
+          consentSource: z.string().trim().min(3).max(200),
+          consentText: z.string().trim().max(2_000).optional(),
+          /** ISO 8601 ou epoch ms da autorização original. */
+          consentAt: z.union([z.string(), z.number()]).optional(),
+        }),
+      )
+      .min(1)
+      .max(100),
+  });
+
+  /** Importa contatos com autorização verificável (indicações, clientes, bases autorizadas). */
+  app.post("/internal/admin/contacts/import", { preHandler: requireAdmin }, async (request, reply) => {
+    const parsed = contactImportSchema.safeParse(request.body ?? {});
+    if (!parsed.success) {
+      reply.code(400).send({
+        ok: false,
+        message: "Contatos inválidos.",
+        issues: parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`),
+      });
+      return;
+    }
+    const batchId = `imp_${Date.now().toString(36)}_${randomUUID().slice(0, 6)}`;
+    const results: Array<{ phone: string; status: "created" | "merged" | "skipped"; leadId?: string; reason?: string }> = [];
+
+    for (const contact of parsed.data.contacts) {
+      const phone = normalizePhoneE164BR(contact.phone);
+      if (!phone) {
+        results.push({ phone: contact.phone, status: "skipped", reason: "invalid_phone" });
+        continue;
+      }
+      const existing = deps.services.leads.findByPhone(phone);
+      if (existing?.doNotContact) {
+        results.push({ phone, status: "skipped", reason: "do_not_contact" });
+        continue;
+      }
+      if (existing && (existing.classification === "personal" || existing.codexAccessBlocked)) {
+        results.push({ phone, status: "skipped", reason: "privacy_block" });
+        continue;
+      }
+      const consentAtRaw = contact.consentAt;
+      const consentAt =
+        typeof consentAtRaw === "number"
+          ? consentAtRaw
+          : typeof consentAtRaw === "string"
+            ? Date.parse(consentAtRaw)
+            : undefined;
+      if (consentAt !== undefined && Number.isNaN(consentAt)) {
+        results.push({ phone, status: "skipped", reason: "invalid_consent_date" });
+        continue;
+      }
+      const classification =
+        !existing || existing.classification === "unclassified" ? ("business" as const) : undefined;
+      const priorImport = existing
+        ? (JSON.parse(existing.evidenceJson) as { contactImport?: { consentText?: string | null; consentAt?: number } })
+            .contactImport
+        : undefined;
+      const lead = deps.services.leads.upsert({
+        companyName: contact.companyName,
+        ...(contact.contactName ? { contactName: contact.contactName } : {}),
+        phone,
+        whatsappId: phone,
+        ...(contact.city ? { city: contact.city } : {}),
+        ...(contact.segment ? { segment: contact.segment } : {}),
+        ...(contact.websiteUrl ? { websiteUrl: contact.websiteUrl } : {}),
+        ...(classification ? { classification } : {}),
+        source: contact.source,
+        contactAuthorized: true,
+        consentSource: contact.consentSource,
+        ...(consentAt !== undefined ? { consentAt } : {}),
+        evidence: {
+          contactImport: {
+            batchId,
+            source: contact.source,
+            consentSource: contact.consentSource,
+            consentText: contact.consentText ?? priorImport?.consentText ?? null,
+            consentAt: consentAt ?? priorImport?.consentAt ?? deps.services.ctx.clock(),
+            importedAt: deps.services.ctx.clock(),
+            importedBy: actor,
+          },
+        },
+        notes: `Contato importado (${contact.source}) no lote ${batchId}.`,
+      });
+      results.push({ phone, status: existing ? "merged" : "created", leadId: lead.id });
+    }
+
+    const created = results.filter((result) => result.status === "created").length;
+    const merged = results.filter((result) => result.status === "merged").length;
+    const skipped = results.filter((result) => result.status === "skipped").length;
+    recordAudit(deps.services.ctx, {
+      actor,
+      action: "contacts.imported",
+      detail: { batchId, created, merged, skipped, total: results.length },
+    });
+    return { ok: true, batchId, created, merged, skipped, results };
+  });
+
   // ---- Configuração (PIX editável pelo painel) ----
 
   app.get("/internal/settings", { preHandler: requireAdmin }, async () => ({

@@ -34,6 +34,8 @@ export interface UpsertLeadInput {
   notes?: string;
   contactAuthorized?: boolean;
   consentSource?: string;
+  /** Data original da autorização (importações/indicações); padrão: agora. */
+  consentAt?: number;
   classification?: LeadClassification;
   signals?: Partial<LeadSignals>;
 }
@@ -248,7 +250,7 @@ export function createLeadService(
                 .set({
                   contactAuthorized: true,
                   consentSource: input.consentSource ?? existing.consentSource ?? "upsert",
-                  consentAt: existing.consentAt ?? now,
+                  consentAt: existing.consentAt ?? input.consentAt ?? now,
                   updatedAt: now,
                 })
                 .where(eq(leads.id, existing.id))
@@ -286,7 +288,7 @@ export function createLeadService(
           status: "new",
           contactAuthorized: input.contactAuthorized === true,
           consentSource: input.contactAuthorized === true ? (input.consentSource ?? "upsert") : null,
-          consentAt: input.contactAuthorized === true ? now : null,
+          consentAt: input.contactAuthorized === true ? (input.consentAt ?? now) : null,
           doNotContact: false,
           doNotContactReason: null,
           whatsappStatus: "unknown",

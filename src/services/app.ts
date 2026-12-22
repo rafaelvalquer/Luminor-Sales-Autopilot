@@ -18,6 +18,7 @@ import { createTaskService } from "./tasks.js";
 import { createWhatsAppVerificationService } from "./whatsapp-verification.js";
 import { createNetlifyHostingService } from "./netlify-hosting.js";
 import { createOverviewService } from "./overview.js";
+import { createOutreachPolicyService } from "./outreach-policy.js";
 import { createOverpassProspectingSource } from "../integrations/prospecting/overpass-source.js";
 import { createWebsiteAnalyzer } from "../integrations/prospecting/website-analyzer.js";
 import { createWebsiteContactEnricher } from "../integrations/prospecting/contact-extractor.js";
@@ -51,7 +52,8 @@ export function createServices(options: CreateServicesOptions) {
     pixKeyType: options.pixKeyType ?? "PHONE",
     ...(options.pixKey ? { pixKey: options.pixKey } : {}),
   });
-  const conversations = createConversationService(ctx, { tasks, settings });
+  const outreachPolicy = createOutreachPolicyService(ctx, { settings });
+  const conversations = createConversationService(ctx, { tasks, settings, policy: outreachPolicy });
   const handoffs = createHandoffService(ctx, { conversations });
   const leads = createLeadService(ctx, { conversations });
   const brand = createBrandIntelligenceService(ctx);
@@ -64,7 +66,7 @@ export function createServices(options: CreateServicesOptions) {
     enricher: createWebsiteContactEnricher(options.websiteFetch ? { fetchImpl: options.websiteFetch } : {}),
   });
   const campaigns = createCampaignService(ctx);
-  const campaignRunner = createCampaignRunnerService(ctx, { campaigns, prospecting, leads });
+  const campaignRunner = createCampaignRunnerService(ctx, { campaigns, prospecting, leads, conversations });
   const siteFactoryConfig: SiteFactoryConfig = {
     factoryDir: resolve("site-factory"),
     workDir: resolve("data/site-work"),
@@ -102,6 +104,7 @@ export function createServices(options: CreateServicesOptions) {
     siteFactory,
     netlify,
     whatsappVerification: createWhatsAppVerificationService(ctx, { tasks }),
+    outreachPolicy,
     overview: createOverviewService(ctx),
     settings,
   };

@@ -210,9 +210,21 @@ export function createProspectingService(
             companyName: candidate.companyName,
             city: candidate.city,
           });
+          // Classificação comercial automática baseada na pesquisa verificada.
+          // Nunca reclassifica contatos pessoais já protegidos.
+          const autoClassification =
+            !duplicate || duplicate.classification === "unclassified"
+              ? {
+                  classification: "business" as const,
+                  reason: "Pesquisa comercial em fonte autorizada",
+                  source: candidate.source,
+                  at: ctx.clock(),
+                }
+              : null;
           const lead = deps.leads.upsert({
             ...(input.campaignId ? { campaignId: input.campaignId } : {}),
             companyName: candidate.companyName,
+            ...(autoClassification ? { classification: autoClassification.classification } : {}),
             ...(candidate.phone ? { phone: candidate.phone, whatsappId: candidate.phone } : {}),
             ...(candidate.email ? { email: candidate.email } : {}),
             ...(candidate.city ? { city: candidate.city } : {}),
@@ -226,6 +238,7 @@ export function createProspectingService(
               ...(candidate.evidence ?? {}),
               prospectSourceId: candidate.sourceId,
               ...(candidate.digitalPresence ? { digitalPresence: candidate.digitalPresence } : {}),
+              ...(autoClassification ? { autoClassification } : {}),
             },
             notes: `Prospecção ${candidate.source} (${candidate.sourceId}).`,
             contactAuthorized: input.contactAuthorized ?? false,

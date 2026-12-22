@@ -101,6 +101,61 @@ describe("API local (Fastify inject)", () => {
     expect(ctx.services.leads.findByPhone("11999999999")).toBeNull();
   });
 
+  it("importa contatos com autorização verificável e protege DNC/privacidade", async () => {
+    const dnc = ctx.services.leads.upsert({ companyName: "Já Recusou", phone: "11955550009", source: "manual" });
+    ctx.services.leads.markDoNotContact(dnc.id, "pedido do cliente");
+    const personal = ctx.services.leads.upsert({
+      companyName: "Contato Pessoal",
+      phone: "11955550010",
+      source: "manual",
+      classification: "personal",
+    });
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/internal/admin/contacts/import",
+      headers: adminHeaders,
+      payload: {
+        contacts: [
+          {
+            companyName: "Indicação A",
+            phone: "11955550001",
+            city: "Campinas",
+            segment: "padaria",
+            source: "indicacao",
+            consentSource: "indicação do cliente X",
+            consentText: "Autorizo contato pelo WhatsApp",
+            consentAt: "2026-12-01T10:00:00-03:00",
+          },
+          {
+            companyName: "Indicação A (duplicada)",
+            phone: "11955550001",
+            source: "indicacao",
+            consentSource: "indicação do cliente X",
+          },
+          { companyName: "Recusou", phone: dnc.phoneE164!, source: "base_autorizada", consentSource: "lista antiga" },
+          { companyName: "Pessoal", phone: personal.phoneE164!, source: "base_autorizada", consentSource: "lista antiga" },
+          { companyName: "Telefone inválido", phone: "123", source: "base_autorizada", consentSource: "lista" },
+        ],
+      },
+    });
+    expect(response.statusCode).toBe(200);
+    const body = response.json() as { created: number; merged: number; skipped: number; batchId: string };
+    expect(body.created).toBe(1);
+    expect(body.merged).toBe(1);
+    expect(body.skipped).toBe(3);
+    expect(body.batchId).toMatch(/^imp_/);
+
+    const lead = ctx.services.leads.findByPhone("11955550001")!;
+    expect(lead.contactAuthorized).toBe(true);
+    expect(lead.consentSource).toBe("indicação do cliente X");
+    expect(lead.consentAt).toBe(Date.parse("2026-12-01T10:00:00-03:00"));
+    expect(lead.classification).toBe("business");
+    const evidence = JSON.parse(lead.evidenceJson) as { contactImport: { batchId: string; consentText: string } };
+    expect(evidence.contactImport.batchId).toBe(body.batchId);
+    expect(evidence.contactImport.consentText).toBe("Autorizo contato pelo WhatsApp");
+  });
+
   it("exige token nos endpoints internos", async () => {
     const denied = await app.inject({ method: "POST", url: "/internal/automation/pause", payload: {} });
     expect(denied.statusCode).toBe(401);
