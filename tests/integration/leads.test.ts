@@ -41,6 +41,19 @@ describe("lead service (integração SQLite)", () => {
     expect(second.id).not.toBe(first.id);
   });
 
+  it("não duplica ao enriquecer o mesmo lead com telefone depois", () => {
+    const first = ctx.services.leads.upsert({ companyName: "Empresa X", city: "Campinas", source: "manual" });
+    const enriched = ctx.services.leads.upsert({
+      companyName: "Empresa X",
+      city: "Campinas",
+      phone: "11999990000",
+      source: "import",
+    });
+    expect(enriched.id).toBe(first.id);
+    expect(enriched.phoneE164).toBe("+5511999990000");
+    expect(ctx.services.leads.list()).toHaveLength(1);
+  });
+
   it("bloqueia transições inválidas do funil", () => {
     const lead = ctx.services.leads.upsert({ companyName: "Empresa", source: "manual" });
     expect(() => ctx.services.leads.updateStatus(lead.id, "won")).toThrow(/Transição/);

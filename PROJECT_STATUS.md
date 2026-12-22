@@ -2,7 +2,7 @@
 
 **Última atualização:** 2026-12-22 (prospecção ativa, funil de contatos reais e meta de conversas)
 **Fase atual:** P0–P3 concluídas; P4 parcial; P5 (núcleo) e P6 concluídas; núcleo de P9 implementado; P7/P15 em progresso (Brand Intelligence e Site Factory funcionais); P11/P13 com campanha orientada a conversas.
-**Qualidade:** `npm run typecheck` limpo; suíte com 37 arquivos e 278 testes: 271 passando e 7 falhando por divergência do commit `e8f210e` ("teste1"), que removeu a checagem de autorização do destinatário em `outreach-policy.ts` enquanto os testes exigem a regra; dashboard compila.
+**Qualidade:** `npm run typecheck` limpo; suíte com 37 arquivos e 281 testes: 274 passando e 7 falhando por divergência do commit `e8f210e` ("teste1"), que removeu a checagem de autorização do destinatário em `outreach-policy.ts` enquanto os testes exigem a regra; dashboard compila.
 
 ## Entregue
 
@@ -212,6 +212,9 @@
 - Nunca infere consentimento: só clientes com status `cliente` entram como `existing_client` autorizado; os demais ficam sem autorização de contato.
 - Execução real: **423 considerados → 412 criados + 11 mesclados (dedupe), 0 erros**. Nenhuma mensagem enviada.
 - Parser CSV extraído para `src/core/csv.ts` com testes.
+- Correção de identidade: lead enriquecido com telefone/site depois não é duplicado (fallback por site e empresa+cidade); reimportação agora resulta em 0 criados e 423 mesclados.
+- Base do CRM após consolidação: 451 leads (422 importados + 29 anteriores).
+- 30 abordagens preparadas como tarefas `outreach.draft` e em `sites-out/outreach-drafts/imported-leads.md` (nenhuma enviada).
 ## Próximos passos
 
 1. **P15 - Biblioteca visual**: ampliar de 10 famílias/12 componentes para 50+ componentes e variações, com testes de responsividade.

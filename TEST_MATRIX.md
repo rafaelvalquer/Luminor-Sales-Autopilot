@@ -1,7 +1,7 @@
 # TEST_MATRIX.md
 
 **Execução:** `npm test` (Vitest) e `npm run typecheck`.
-**Último resultado:** 37 arquivos, 278 testes (271 passando; 7 falham por divergência do commit `e8f210e` sobre autorização do destinatário), 2026-12-22.
+**Último resultado:** 37 arquivos, 281 testes (274 passando; 7 falham por divergência do commit `e8f210e` sobre autorização do destinatário), 2026-12-22.
 
 ## Testes automatizados
 

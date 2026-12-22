@@ -174,7 +174,16 @@ export function createLeadService(
         companyName: input.companyName,
         city: input.city,
       });
-      return ctx.db.select().from(leads).where(eq(leads.dedupeKey, key)).get() ?? null;
+      const exact = ctx.db.select().from(leads).where(eq(leads.dedupeKey, key)).get();
+      if (exact) return exact;
+      const companyKey = buildLeadDedupeKey({
+        companyName: input.companyName,
+        city: input.city,
+        phone: null,
+        whatsappId: null,
+        websiteUrl: null,
+      });
+      return ctx.db.select().from(leads).where(eq(leads.dedupeKey, companyKey)).get() ?? null;
     },
 
     upsert(input: UpsertLeadInput): LeadRow {
@@ -204,6 +213,27 @@ export function createLeadService(
         });
         if (!existing) {
           existing = ctx.db.select().from(leads).where(eq(leads.dedupeKey, dedupeKey)).get();
+        }
+        // Enriquecimento posterior (telefone/site descoberto depois) não pode duplicar o lead.
+        if (!existing && input.websiteUrl?.trim()) {
+          const siteKey = buildLeadDedupeKey({
+            whatsappId: null,
+            phone: null,
+            websiteUrl: input.websiteUrl,
+            companyName: input.companyName,
+            city: input.city,
+          });
+          existing = ctx.db.select().from(leads).where(eq(leads.dedupeKey, siteKey)).get();
+        }
+        if (!existing) {
+          const companyKey = buildLeadDedupeKey({
+            whatsappId: null,
+            phone: null,
+            websiteUrl: null,
+            companyName: input.companyName,
+            city: input.city,
+          });
+          existing = ctx.db.select().from(leads).where(eq(leads.dedupeKey, companyKey)).get();
         }
 
         if (existing) {

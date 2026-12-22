@@ -49,7 +49,8 @@ interface ProspeccaoRow {
 /** Parser CSV em src/core/csv.ts (testado em tests/unit/csv.test.ts). */
 
 function firstListValue(value: string): string {
-  return (value.split(" | ")[0] ?? "").replace(/\([^)]*\)/g, "").trim();
+  // Mantém o DDD entre parênteses: a normalização de telefone cuida dos não-dígitos.
+  return (value.split(" | ")[0] ?? "").trim();
 }
 
 function truncate(value: string, max = 2_000): string {

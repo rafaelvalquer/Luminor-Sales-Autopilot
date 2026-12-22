@@ -24,6 +24,7 @@
     "site:screenshots:premium": "node --import tsx scripts/capture-reference-screenshots.ts --dir=sites-out/reference-premium",
     "site:lighthouse": "node --import tsx scripts/audit-reference-sites.ts",
     "leads:import-prospeccao": "node --import tsx scripts/import-prospeccao.ts",
+    "leads:prepare-outreach": "node --import tsx scripts/prepare-outreach-drafts.ts",
     "site:lighthouse:premium": "node --import tsx scripts/audit-reference-sites.ts --dir=sites-out/reference-premium",
     "app:start": "powershell -ExecutionPolicy Bypass -File ./scripts/start.ps1",
     "app:stop": "powershell -ExecutionPolicy Bypass -File ./scripts/stop.ps1",
