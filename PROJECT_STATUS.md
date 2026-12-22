@@ -2,7 +2,7 @@
 
 **Última atualização:** 2026-12-22 (revisão de escopo: PIX manual, sem gateway externo)
 **Fase atual:** P0–P3 concluídas; P4 parcial; P5 (núcleo) e P6 concluídas; núcleo de P9 implementado; P7/P15 em progresso (Brand Intelligence e Site Factory funcionais).
-**Qualidade:** `npm run typecheck` limpo; `npm test` com 24 arquivos e 167 testes passando.
+**Qualidade:** `npm run typecheck` limpo; `npm test` com 25 arquivos e 174 testes passando.
 
 ## Entregue
 
@@ -86,6 +86,13 @@
 - Contatos desconhecidos no WhatsApp entram como `unclassified`, sem consentimento automático.
 - O Codex só acessa conversas `business`/`existing_client` não bloqueadas; pessoais e não classificadas ficam restritas ao administrador.
 - Classificação e bloqueio administrativos via API; conversas pessoais nunca são expostas ao Codex nem respondidas automaticamente.
+
+### P11/P18 - Playbook de campanha e retomada de negociações
+- Playbook persistente (14 estágios) por lead: registro → marca → validação → site → build → demo → abordagem → envio → negociação → PIX → pagamento informado → handoff → ganho/perdido.
+- Checkpoints só avançam com evidência real no banco; transições fora de ordem são recusadas.
+- Ferramentas MCP: `campaign_playbook_get`, `campaign_start`, `campaign_add_leads`, `campaign_next_actions`, `campaign_checkpoint`, `campaign_progress`, `negotiation_inbox`.
+- `negotiation_inbox` agrega conversas comerciais não lidas com resumo, estágio do negócio, demo, pendência de transferência, últimas mensagens e próxima ação sugerida.
+- A meta de 30 oportunidades não autoriza contato: a autorização continua individual.
 
 ### P8 - Netlify (núcleo implementado)
 - Cliente da API Netlify: criação de site, consulta, listagem, deploy por digest (upload só do necessário), polling, rollback, domínio próprio e SSL.

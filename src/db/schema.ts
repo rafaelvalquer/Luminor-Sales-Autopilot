@@ -38,6 +38,28 @@ export const campaigns = sqliteTable(
   (t) => [index("campaigns_status_idx").on(t.status)],
 );
 
+/** Checkpoint por lead dentro de uma campanha comercial (retomável após reinício). */
+export const campaignLeads = sqliteTable(
+  "campaign_leads",
+  {
+    id: text("id").primaryKey(),
+    campaignId: text("campaign_id")
+      .notNull()
+      .references(() => campaigns.id),
+    leadId: text("lead_id")
+      .notNull()
+      .references(() => leads.id),
+    stage: text("stage").notNull().default("registered"),
+    checkpointJson: text("checkpoint_json").notNull().default("{}"),
+    lastError: text("last_error"),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex("campaign_leads_uq").on(t.campaignId, t.leadId),
+    index("campaign_leads_stage_idx").on(t.campaignId, t.stage),
+  ],
+);
+
 export const leads = sqliteTable(
   "leads",
   {

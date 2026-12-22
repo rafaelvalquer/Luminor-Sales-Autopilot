@@ -22,6 +22,21 @@ CREATE TABLE `brand_profiles` (
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `brand_profiles_lead_uq` ON `brand_profiles` (`lead_id`);--> statement-breakpoint
+CREATE TABLE `campaign_leads` (
+	`id` text PRIMARY KEY NOT NULL,
+	`campaign_id` text NOT NULL,
+	`lead_id` text NOT NULL,
+	`stage` text DEFAULT 'registered' NOT NULL,
+	`checkpoint_json` text DEFAULT '{}' NOT NULL,
+	`last_error` text,
+	`created_at` integer NOT NULL,
+	`updated_at` integer NOT NULL,
+	FOREIGN KEY (`campaign_id`) REFERENCES `campaigns`(`id`) ON UPDATE no action ON DELETE no action,
+	FOREIGN KEY (`lead_id`) REFERENCES `leads`(`id`) ON UPDATE no action ON DELETE no action
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `campaign_leads_uq` ON `campaign_leads` (`campaign_id`,`lead_id`);--> statement-breakpoint
+CREATE INDEX `campaign_leads_stage_idx` ON `campaign_leads` (`campaign_id`,`stage`);--> statement-breakpoint
 CREATE TABLE `campaigns` (
 	`id` text PRIMARY KEY NOT NULL,
 	`name` text NOT NULL,

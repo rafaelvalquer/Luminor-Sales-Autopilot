@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import type { Db } from "../db/client.js";
 import { createBrandIntelligenceService } from "./brand-intelligence.js";
 import { createCampaignService } from "./campaigns.js";
+import { createCampaignRunnerService } from "./campaign-runner.js";
 import { createContext } from "./context.js";
 import { createConversationService } from "./conversations.js";
 import { createDealService } from "./deals.js";
@@ -75,11 +76,14 @@ export function createServices(options: CreateServicesOptions) {
       ...(options.netlify?.fetchImpl ? { fetchImpl: options.netlify.fetchImpl } : {}),
     });
   const netlify = createNetlifyHostingService(ctx, { hosting, siteFactory, deals, domains });
+  const campaigns = createCampaignService(ctx);
+  const campaignRunner = createCampaignRunnerService(ctx, { campaigns });
 
   return {
     ctx,
     tasks,
-    campaigns: createCampaignService(ctx),
+    campaigns,
+    campaignRunner,
     leads,
     conversations,
     deals,

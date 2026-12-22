@@ -155,6 +155,22 @@ site_publish_production → gating: quitação confirmada + aprovação + domín
 - Deploy idempotente no projeto do site; rollback restaura deploy anterior e é auditado.
 - Sem token, o adaptador falha com mensagem clara; testes usam provedor fake e fetch injetado.
 
+## Campanha comercial
+
+```
+campaign_start (cidade/segmento/meta)
+  → prospect_search → prospect_register → campaign_add_leads
+  → campaign_next_actions (playbook por lead)
+  → brand/ site/ netlify/ whatsapp/ payment (ferramentas das fases)
+  → campaign_checkpoint (só com evidência real no banco)
+  → ... até handoff/closed_won ou closed_lost
+negotiation_inbox → retomada das mensagens pendentes
+```
+
+- Checkpoints são persistidos por lead (`campaign_leads.checkpoint_json`) e sobrevivem a reinícios.
+- O playbook tem 14 estágios; saltos e checkpoints sem evidência são recusados.
+- A meta de oportunidades não substitui consentimento individual de contato.
+
 ## Ambientes e isolamento de builds
 
 - `demo`, `staging` e `production` geram artefatos separados e imutáveis

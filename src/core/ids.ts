@@ -29,4 +29,5 @@ export const ID_PREFIX = {
   handoff: "handoff",
   brand: "brand",
   build: "build",
+  campaignLead: "clead",
 } as const;

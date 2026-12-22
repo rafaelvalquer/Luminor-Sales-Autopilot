@@ -171,6 +171,17 @@ cd ..
 
 Reconexão é automática com backoff. Falha de autenticação exige novo QR. Grupos são ignorados.
 
+## Campanha comercial (Codex)
+
+- `campaign_playbook_get`: processo completo em 14 estágios.
+- `campaign_start`: cria a campanha (cidade, segmento, meta).
+- `prospect_search` + `prospect_register` + `campaign_add_leads`: pesquisa e vincula leads.
+- `campaign_next_actions`: o que fazer agora por lead (retomada após interrupção).
+- `campaign_checkpoint`: avança somente com evidência real no banco.
+- `campaign_progress`: meta, ativos, ganhos e perdidos.
+- `negotiation_inbox`: "verifique as mensagens pendentes e continue as negociações".
+- A meta de 30 oportunidades **não** autoriza contato: consentimento é individual.
+
 ## Banco de dados e backups
 
 - Banco único em `data/luminor.db` (WAL: também `-wal`/`-shm`).
