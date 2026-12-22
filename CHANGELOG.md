@@ -16,7 +16,11 @@ A tag `v1.0.0-rc.1` ainda **não** foi criada: ver `RELEASE_CHECKLIST.md`.
 - Playwright (screenshots e overflow 360/768/1440) e Lighthouse.
 - Ambientes DEMO/STAGING/PRODUCTION com artefatos imutáveis, canonical, robots e sitemap.
 - Isolamento de builds por site/ambiente/versão com lock entre processos.
-- Campanha com 14 estágios, checkpoints persistentes, bloqueio/retomada e caixa de retomada.
+- Campanha orientada a CONVERSAS REAIS: funil persistente de 19 etapas + exceções, meta por conversas
+  estabelecidas, limites operacionais, lotes contínuos de prospecção e retomada por checkpoint.
+- Relatório de campanha separando prospecção, contato, conversa, negociação e venda.
+- Validação real de WhatsApp por worker com histórico, estados de contato e ack de entrega/leitura.
+- Cliente MCP local para status do gateway e geração da página de conexão (QR).
 - Gateway WhatsApp com ingestão, outbox, lease/heartbeat, reconciliação de envios incertos.
 - Brand Intelligence versionada com origem, evidência e confiança por fato.
 - Prospecção OpenStreetMap/Overpass e adaptador Google Places; análise de presença digital com SSRF básico.

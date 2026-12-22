@@ -11,6 +11,11 @@ personalizados, negociar pelo WhatsApp autorizado, vender, cobrar, entregar e re
 
 Não é um SaaS multiempresa. Não há multi-tenancy. Não há outra IA no sistema além do Codex.
 
+O Rafael autorizou o Codex a iniciar conversas comerciais pelo WhatsApp em nome da Luminor Software,
+com destinatários que tenham autorizado esse tipo de comunicação e respeitando as políticas da
+plataforma. Essa autorização operacional **não substitui** a autorização do destinatário nem
+dispensa a validação do canal.
+
 ## Regras invioláveis do negócio
 
 Fonte canônica: `src/domain/business-rules.ts` e `BUSINESS_RULES.md`.
@@ -24,6 +29,29 @@ Fonte canônica: `src/domain/business-rules.ts` e `BUSINESS_RULES.md`.
 - O Codex **nunca confirma recebimento**. Quem confirma é o Rafael, em ação administrativa com data, valor e auditoria.
 - Publicação definitiva somente com pagamento integral confirmado manualmente.
 - Comprovante em imagem ou mensagem do cliente **nunca** confirma pagamento.
+
+## Meta de campanha = contatos reais
+
+Quando o Rafael pedir **"Busque 30 clientes"**, a meta são **30 conversas comerciais efetivamente
+estabelecidas**, nunca 30 empresas cadastradas ou 30 mensagens enviadas.
+
+Um contato só conta para a meta quando houver, ao mesmo tempo:
+
+1. empresa real identificada;
+2. canal comercial de WhatsApp válido;
+3. autorização de contato registrada;
+4. mensagem comercial efetivamente enviada;
+5. resposta humana relevante recebida;
+6. conversa comercial efetivamente estabelecida.
+
+**Nunca contam:** empresas apenas pesquisadas, telefones encontrados, números ativos sem interação,
+mensagens apenas enviadas/entregues/lidas, respostas automáticas, ausência, bots, números incorretos,
+recusas imediatas ou conversas duplicadas. Cada empresa conta **uma única vez por campanha**.
+
+A pesquisa continua em lotes controlados enquanto a meta não for atingida, respeitando autorizações,
+recusas e limites de duração/volume/custo/tentativas. Ao atingir a meta, a aquisição de novas
+oportunidades para, mas as negociações abertas continuam. A fonte executável do funil é
+`src/domain/outreach-funnel.ts`; a contagem da meta é `src/domain/campaign-goal.ts`.
 
 ## Fluxo financeiro obrigatório
 
@@ -49,6 +77,8 @@ Fonte canônica: `src/domain/business-rules.ts` e `BUSINESS_RULES.md`.
 - Respeitar imediatamente recusa, "pare", "não quero", bloqueio → marcar `do_not_contact`.
 - Envio somente com autorização de contato registrada e sem pausa manual na conversa.
 - Em assunto de pagamento, seja transparente: o comprovante é registrado e a confirmação é conferida manualmente pela equipe.
+- Abordagens são individuais e personalizadas; nada de mensagem genérica em massa, pressão ou urgência falsa.
+- Não implementar mecanismos para contornar bloqueios, limites ou proteções anti-spam do WhatsApp.
 
 ## Segurança
 
@@ -127,15 +157,36 @@ O Codex se conecta ao MCP com:
 - Nenhum `setTimeout`/espera bloqueante em serviço de domínio; agendamento vai para `tasks`.
 - Testes não podem depender de rede, WhatsApp real, Netlify real ou registrador real; use fakes nas portas.
 - Nunca declarar homologação real sem evidência registrada em `TEST_MATRIX.md`.
+- Verificação de número no WhatsApp **nunca** é contato comercial; ela só responde se o canal existe.
+- Desenvolvimento de site dentro de campanha só depois de WhatsApp validado e autorização registrada.
+- Todo avanço de funil exige evidência persistida; limites e meta são registrados em `campaign_batches`,
+  `campaign_activity` e no snapshot da campanha.
+- Respostas inbound são classificadas (humana relevante, neutra, recusa, automática, ausência, bot,
+  número inválido, opt-out) antes de qualquer contagem.
+- Envio, entrega e leitura são estados distintos; entrega/leitura vêm de ack do provedor e nunca regridem.
 
 ## Fluxo de trabalho ao retomar o projeto
 
 1. Ler `PROJECT_STATUS.md`, `MASTER_DEVELOPMENT_PLAN.md` e este arquivo.
 2. Rodar `npm run typecheck` e `npm test` para confirmar a base verde.
-3. Escolher a próxima atividade não bloqueada da fase atual.
-4. Implementar código real (não apenas interfaces), com testes.
-5. Atualizar `PROJECT_STATUS.md`, `TEST_MATRIX.md` e documentação afetada.
-6. Criar commit descritivo e continuar na próxima atividade.
+3. Em campanha ativa, rodar `campaign_sync` e `campaign_control` antes de novas abordagens.
+4. Escolher a próxima atividade não bloqueada da fase atual.
+5. Implementar código real (não apenas interfaces), com testes.
+6. Atualizar `PROJECT_STATUS.md`, `TEST_MATRIX.md` e documentação afetada.
+7. Criar commit descritivo e continuar na próxima atividade.
+
+## Loop operacional de campanha
+
+0. `whatsapp_gateway_status`; se a sessão não estiver conectada, `whatsapp_connect_page` e peça ao
+   Rafael para escanear o QR.
+1. `campaign_control` → decidir entre processar respostas ou prospectar.
+2. Respostas primeiro: `negotiation_inbox`, `conversation_get_context`, `campaign_record_response`.
+3. Se faltar meta e não houver backlog: `campaign_next_batch` (lote controlado).
+4. Para cada oportunidade: validar WhatsApp (`whatsapp_validate_number` → worker →
+   `whatsapp_contact_state`), registrar autorização, analisar marca, criar/validar/publicar demo.
+5. Abordagem individual via `message_queue_reply`; envio pelo worker; nunca disparo em massa.
+6. `campaign_sync` e `campaign_progress` a cada rodada; `campaign_report` para o Rafael.
+7. Pagamento informado → `payment_report_received` → handoff → parar respostas comerciais.
 
 ## Definição de pronto por incremento
 

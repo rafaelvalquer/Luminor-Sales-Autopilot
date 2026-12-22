@@ -1,7 +1,7 @@
 # TEST_MATRIX.md
 
 **Execução:** `npm test` (Vitest) e `npm run typecheck`.
-**Último resultado:** 26 arquivos, 190 testes, todos passando (2026-12-22).
+**Último resultado:** 32 arquivos, 237 testes, todos passando (2026-12-22).
 
 ## Testes automatizados
 
@@ -22,7 +22,13 @@
 | `tests/integration/api.test.ts` | Integração | Health, autenticação operacional x administrativa, pausa/retomada, configuração PIX, confirmação manual via endpoint admin, assumir/devolver atendimento, 503 sem token | ✅ |
 | `tests/integration/whatsapp.test.ts` | Integração | Ingestão inbound, dedupe, grupo, mídia, worker de envio, revalidação, falha temporária/definitiva, resultado incerto com reconciliação, interrupção durante envio, pausa global (canal fake) | ✅ |
 | `tests/integration/privacy.test.ts` | Segurança | Contato desconhecido não vira lead autorizado; não classificadas/pessoais ocultas do Codex; classificação business libera; bloqueio administrativo; resposta automática negada | ✅ |
-| `tests/integration/campaign-runner.test.ts` | Integração | Playbook, início de campanha, vínculo/dedupe de leads, checkpoint sem evidência recusado, salto de estágio recusado, avanço com histórico, evidência anterior à campanha recusada, fila exata/paginação, exclusão de atendimento humano, bloqueio/retomada, auditoria PIX, encerramento perdido, caixa de retomada | ✅ |
+| `tests/integration/campaign-runner.test.ts` | Integração | Playbook, início de campanha com meta de conversas, vínculo/dedupe de leads, checkpoint sem evidência recusado, salto de estágio recusado, WhatsApp validado + autorização com evidência real, evidência anterior à campanha recusada, fila exata/paginação, exclusão de atendimento humano, bloqueio/retomada, auditoria PIX, descarte, portão de site, caixa de retomada | ✅ |
+| `tests/unit/outreach-funnel.test.ts` | Unitário | 19 etapas na ordem, transições, exceções terminais, meta só a partir de conversa estabelecida, mapeamento legado | ✅ |
+| `tests/unit/response-classification.test.ts` | Unitário | Auto-resposta, ausência, bot, número inválido, recusa, opt-out, interesse humano, saudação neutra, ambíguo não contabilizado | ✅ |
+| `tests/unit/campaign-goal.test.ts` | Unitário | Meta de conversas, restantes, backlog de respostas, meta atingida, limites, pausa, mescla de limites e rodízio de lotes | ✅ |
+| `tests/integration/campaign-automation.test.ts` | Integração | Resposta automática/ausência/bot não contam; recusa e opt-out; número inválido; sem resposta reconcilia para aguardando; interesse estabelece uma vez; duplicidade; resposta neutra; meta atingida mantém negociações; retomada em outro processo; lote contínuo com dedupe/limites; ingestão real do WhatsApp | ✅ |
+| `tests/integration/whatsapp-verification.test.ts` | Integração | Verificação de número pelo worker, estado inválido, ack de entrega/leitura monotônico, estados de contato (autorização, envio, resposta, conversa) | ✅ |
+| `tests/unit/gateway-control.test.ts` | Unitário | Cliente local de status/página QR com token operacional, erro HTTP estruturado e exigência de token | ✅ |
 | `tests/unit/prospecting-sources.test.ts` | Unitário | Mapeamento de segmentos OSM, consulta Overpass, parsing/dedupe, fallback entre endpoints, Google Places (corpo, parsing, chave, headers) | ✅ |
 | `tests/unit/website-analyzer.test.ts` | Segurança/Unitário | Bloqueio SSRF, site moderno/antigo, redirect privado, falha de rede, limite de HTML | ✅ |
 | `tests/integration/prospecting.test.ts` | Integração | Busca com fonte fake, análise de presença, score, duplicidade, registro em lote/dedupe, fonte desconhecida | ✅ |
@@ -53,6 +59,8 @@
 | --- | --- | --- |
 | Consulta real Overpass/Google Places | Rede e chave Google (opcional) | Pendente (adaptadores prontos e testados com HTTP injetado) |
 | Sessão real do WhatsApp (QR, recebimento, envio, comprovante) | Celular do Rafael + Chromium no Windows | QR autenticado em 2026-12-22 (sessão conectada); envio/recebimento com contatos autorizados pendente |
+| Campanha real de 30 conversas estabelecidas | Sessão WhatsApp + autorizações de contato + oportunidades reais | Pendente: código e testes prontos; nenhuma conversa real declarada |
+| Entrega/leitura real (ack) | Sessão WhatsApp real | Pendente: implementado no adaptador e testado com canal fake |
 | Recebimento PIX real e conferência bancária | Chave PIX já configurada localmente + operação do Rafael | Pendente de operação real |
 | Deploy real Netlify (demo) | Token Netlify | ✅ Homologado em 2026-12-22: `https://luminor-homolog-site-barbearia-exemplo-77d460.netlify.app` — HTTP 200, noindex, ambiente demo; produção recusada para artefato demo. Token deve ser rotacionado (exposto em conversa). |
 | Registro de domínio real | Registrador + autorização | Pendente |

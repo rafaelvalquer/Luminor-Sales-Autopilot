@@ -30,7 +30,7 @@ Data: 2026-12-22. Regra: somente evidência real conta.
 | Rotação do token Netlify | Rafael executar `npm run netlify:login` | Pendente |
 | Piloto real de 5 empresas | Autorização de produção + credenciais | Pendente |
 | Registro real de domínio + HTTPS | Registrador | Adiado |
-| Campanha integrada de 30 leads | Implementação do cenário de homologação | Pendente |
+| Campanha integrada com meta de 30 conversas | Implementação do cenário de homologação | Pendente |
 | Validação dos dois comandos via MCP | Depende dos itens acima | Pendente |
 
 ## Não declarado como homologado

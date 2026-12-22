@@ -12,8 +12,8 @@ Limitações conhecidas da versão atual (2026-12-22). Nada aqui deve ser escond
 ## Funcionalidades incompletas
 
 - Quality Engine (Playwright/Lighthouse) executado por scripts nos sites de referência; ainda **não é um gate automático** dentro de `site_generate`/publicação por build.
-- Homologação integrada de campanha com 30 leads ainda não implementada como cenário automatizado.
-- Os dois comandos operacionais ("campanha de 30 clientes" e "verifique mensagens") têm ferramentas e playbook, mas não foram validados ponta a ponta via MCP.
+- Homologação integrada de campanha com meta de 30 conversas ainda não implementada como cenário automatizado com contatos reais.
+- Os dois comandos operacionais ("busque 30 clientes" e "verifique mensagens") têm ferramentas, funil e playbook, mas não foram validados ponta a ponta via MCP com WhatsApp real.
 - Inicialização 100% automática de serviços pelo Codex: existem scripts (`app:start`, `doctor`) e a página `/connect/whatsapp`, mas o Codex ainda depende de o serviço estar rodando para o gateway.
 - Dashboard: compila e é servido pela API; validação visual autenticada das telas ainda pendente.
 - Restauração de backup não foi testada de forma destrutiva.

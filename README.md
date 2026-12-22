@@ -43,8 +43,8 @@ Código real e testado: domínio comercial, persistência SQLite, fila de tarefa
 72 ferramentas MCP, gateway WhatsApp com outbox e página local de QR, prospecção em fontes
 autorizadas, geração de sites Astro com build real, publicação Netlify, dashboard React e API
 operacional/administrativa.
-Ainda pendentes: homologação integrada de 30 leads, sessão real do WhatsApp, piloto real de 5
-empresas e registro real de domínios.
+Ainda pendentes: homologação integrada de campanha com meta de 30 conversas, sessão real do
+WhatsApp, piloto real de 5 empresas e registro real de domínios.
 
 Detalhes e bloqueios externos em `PROJECT_STATUS.md` e `MASTER_DEVELOPMENT_PLAN.md`.
 

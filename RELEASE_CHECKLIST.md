@@ -19,7 +19,7 @@ Status verificável, sem porcentagens subjetivas.
 
 ## Pendente para liberar o RC
 
-- [ ] Homologação integrada de campanha com 30 leads controlados (inclui reinício, falhas e retomada).
+- [ ] Homologação integrada de campanha com meta de 30 conversas controladas (inclui reinício, falhas e retomada).
 - [ ] Validação dos dois comandos operacionais de ponta a ponta via MCP.
 - [ ] Quality Engine (Playwright/Lighthouse) integrado como gate automático de publicação por build.
 - [ ] Teste de restauração de backup em ambiente controlado.

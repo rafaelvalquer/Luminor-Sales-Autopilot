@@ -45,7 +45,7 @@ Use o conteúdo de `data/codex-mcp-config.json` na configuração de MCP do Code
 
 ## 6. Conectar o WhatsApp
 
-1. Peça ao Codex para gerar o link de conexão (ferramenta/rota `connect-page`), ou abra o painel em Conversas.
+1. Peça ao Codex para gerar o link de conexão (ferramenta `whatsapp_connect_page`) ou abra o painel em Conversas.
 2. Escaneie o QR com o celular do Rafael.
 3. A sessão fica salva; não é necessário escanear de novo a cada uso.
 
@@ -53,12 +53,31 @@ Use o conteúdo de `data/codex-mcp-config.json` na configuração de MCP do Code
 
 Exemplos de comandos naturais:
 
-- "Busque 30 potenciais clientes e inicie uma campanha comercial."
+- "Busque 30 clientes." → campanha com meta de **30 conversas comerciais estabelecidas**
+  (não 30 empresas nem 30 mensagens).
 - "Verifique as mensagens pendentes e continue as negociações."
+- "Mostre o relatório da campanha."
 - "Mostre os clientes aguardando pagamento."
 - "Pause todas as campanhas."
 
 O Codex usa as ferramentas MCP e os checkpoints persistentes. O painel é opcional para acompanhar.
+
+### O que o Codex faz em "Busque 30 clientes"
+
+1. Garante os serviços locais e, se necessário, pede a conexão do WhatsApp (QR).
+2. Pesquisa empresas em lotes controlados, deduplica e prioriza sem site/presença fraca.
+3. Valida o número comercial no WhatsApp (existir conta não é autorização nem conversa).
+4. Registra a autorização do destinatário quando houver.
+5. Analisa a identidade visual, cria/valida/publica a demonstração.
+6. Envia abordagem individual e passa a processar respostas.
+7. Só conta cliente quando há resposta humana relevante e conversa estabelecida.
+8. Continua até a meta ou até um limite operacional legítimo (duração, volume, tentativas),
+   apresentando o resultado parcial.
+9. Conduz negociações, envia PIX e transfere para o Rafael quando o pagamento for informado.
+
+O dashboard (Campanhas) mostra meta, estabelecidas, restantes, aguardando, recusadas, inválidas,
+descartadas, limites, taxas e receita. Números encontrados, mensagens enviadas/entregues/lidas e
+respostas automáticas **não** contam como contato.
 
 ## 8. Regras que nunca mudam
 

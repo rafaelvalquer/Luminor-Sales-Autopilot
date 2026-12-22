@@ -1,8 +1,8 @@
 # PROJECT_STATUS.md
 
-**Última atualização:** 2026-12-22 (revisão de escopo: PIX manual, sem gateway externo)
-**Fase atual:** P0–P3 concluídas; P4 parcial; P5 (núcleo) e P6 concluídas; núcleo de P9 implementado; P7/P15 em progresso (Brand Intelligence e Site Factory funcionais).
-**Qualidade:** `npm run typecheck` limpo; `npm test` com 26 arquivos e 190 testes passando; dashboard compila com `npm run build` em `dashboard/`.
+**Última atualização:** 2026-12-22 (prospecção ativa, funil de contatos reais e meta de conversas)
+**Fase atual:** P0–P3 concluídas; P4 parcial; P5 (núcleo) e P6 concluídas; núcleo de P9 implementado; P7/P15 em progresso (Brand Intelligence e Site Factory funcionais); P11/P13 com campanha orientada a conversas.
+**Qualidade:** `npm run typecheck` limpo; `npm test` com 32 arquivos e 237 testes passando; dashboard compila com `npm run build` em `dashboard/`.
 
 ## Entregue
 
@@ -104,12 +104,27 @@
 - Cancelamento não interrompe chamada externa em andamento (evita estado inconsistente).
 
 ### P11/P18 - Playbook de campanha e retomada de negociações
-- Playbook persistente (14 estágios) por lead: registro → marca → validação → site → build → demo → abordagem → envio → negociação → PIX → pagamento informado → handoff → ganho/perdido.
+- Playbook persistente por lead no funil de prospecção ativa (19 etapas + exceções), com evidência obrigatória em cada avanço.
 - Checkpoints só avançam com evidência real no banco; transições fora de ordem são recusadas.
 - Ferramentas MCP: `campaign_playbook_get`, `campaign_start`, `campaign_add_leads`, `campaign_next_actions`, `campaign_checkpoint`, `campaign_progress`, `negotiation_inbox`.
 - `negotiation_inbox` agrega conversas comerciais não lidas com resumo, estágio do negócio, demo, pendência de transferência, últimas mensagens e próxima ação sugerida.
 - A meta de 30 oportunidades não autoriza contato: a autorização continua individual.
 - Consolidação: evidências precisam ter sido produzidas após a entrada do lead na campanha (nada de reutilizar artefatos antigos); contagem da fila é exata e independe da paginação; atendimentos humanos saem da fila do Codex; estados de espera por resposta/pagamento; bloqueio e retomada por lead; mensagens recebidas têm prioridade sobre novas campanhas; instruções PIX exigem auditoria de envio.
+
+### Prospecção ativa e meta de contatos reais (substitui a interpretação anterior)
+- **Meta = conversas estabelecidas.** "Busque 30 clientes" cria campanha com meta de 30 conversas; `goalLeads` é alias legado. Empresas, telefones, mensagens enviadas/entregues/lidas não contam.
+- Funil persistente de 19 etapas + exceções em `src/domain/outreach-funnel.ts` (empresa → WhatsApp identificado/validado → autorização → identidade → demo → abordagem → aguardando → resposta humana → conversa estabelecida → negociação → proposta → PIX → pagamento informado → handoff → venda).
+- Classificação determinística de respostas inbound (`src/domain/response-classification.ts`): interesse humano, neutra, recusa, automática, ausência, bot, número inválido, opt-out. Só interesse humano relevante estabelece conversa automaticamente.
+- Controle de meta e limites (`src/domain/campaign-goal.ts`): lotes, empresas, abordagens, tentativas por empresa e duração. Ao atingir a meta: para a aquisição, mantém negociações. Ao atingir limites: registra motivo e resultado parcial.
+- Pesquisa contínua em lotes (`campaign_next_batch`) com rodízio de cidade/segmento/fonte, deduplicação, descarte de empresas já contatadas/sem telefone e priorização por Lead Score (sem site/presença fraca).
+- Verificação real de WhatsApp pelo worker (`whatsapp.check_number`) com histórico em `whatsapp_checks`; estados de contato diferenciados (`whatsapp_contact_state`). Verificação nunca é contato.
+- Entrega/leitura via ack do provedor, monotônica (nunca regride).
+- Portão de desenvolvimento de site: dentro de campanha, exige WhatsApp validado + autorização registrada.
+- Retomada por `campaign_sync` a partir das mensagens persistidas; cada empresa conta uma vez por campanha (`established_at`).
+- Relatório completo (`campaign_report`) e dashboard de campanhas com meta, estabelecidas, restantes, aguardando, recusadas, inválidas, descartadas, limites, taxas e receita.
+- Ferramentas MCP novas: `campaign_control`, `campaign_next_batch`, `campaign_report`, `campaign_sync`, `campaign_record_response`, `campaign_set_goal`, `whatsapp_validate_number`, `whatsapp_contact_state`, `whatsapp_check_history`.
+- Migração aditiva `0001_fair_starjammers.sql`, preservando dados e mapeando estágios legados.
+- **Pendente de homologação real:** atingir 30 conversas reais depende de sessão do WhatsApp, contatos autorizados e operação do Rafael. Nenhuma conversa real foi declarada.
 
 ### P8 - Netlify (núcleo implementado)
 - Cliente da API Netlify: criação de site, consulta, listagem, deploy por digest (upload só do necessário), polling, rollback, domínio próprio e SSL.
@@ -135,7 +150,7 @@
 1. **P15 - Biblioteca visual**: ampliar de 10 famílias/12 componentes para 50+ componentes e variações, com testes de responsividade.
 2. **P10 - Domínios**: integração real de registrador e renovação.
 3. **P12 - Dashboard React**: confirmação manual, transferências, CRM, WhatsApp, sites, prospecção, Netlify e configurações.
-4. **Playbook operacional (P11/P18)**: executar o comando de campanha de 30 leads e o comando de retomada de mensagens ponta a ponta.
+4. **Playbook operacional (P11/P18)**: operar uma campanha real de 30 conversas ponta a ponta (depende de WhatsApp autenticado, autorizações e contatos reais).
 5. **P16-P19**: E2E, instalador, homologação assistida.
 
 ## Bloqueios externos (registrados)

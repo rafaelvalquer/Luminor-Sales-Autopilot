@@ -216,7 +216,7 @@ Reconexão é automática com backoff. Falha de autenticação exige novo QR. Gr
 - `campaign_progress`: meta, ativos, ganhos, perdidos, bloqueados e aguardando humano.
 - `campaign_block_lead` / `campaign_resume_lead`: bloqueio e retomada por lead.
 - `negotiation_inbox`: "verifique as mensagens pendentes e continue as negociações" (exclui atendimento humano).
-- A meta de 30 oportunidades **não** autoriza contato: consentimento é individual.
+- A meta de 30 clientes é de **conversas estabelecidas** e **não** autoriza contato: consentimento é individual.
 
 ## Banco de dados e backups
 

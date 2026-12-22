@@ -43,8 +43,11 @@ mídias, deduplicação, worker de envio, pausa manual, auditoria.
 
 ### P6 — Pesquisa e qualificação
 Porta `ProspectingSource`, fontes autorizadas, análise de presença digital, deduplicação,
-evidências, cálculo de potencial e seleção por cidade/segmento.
-**Saída:** pipeline lead novo → qualificado com evidências persistidas.
+evidências, cálculo de potencial e seleção por cidade/segmento. Pesquisa contínua em lotes
+controlados enquanto a meta de conversas não for atingida, com limites de duração, volume e
+tentativas, descarte de empresas encerradas/duplicadas/sem canal e priorização de empresas sem
+site ou com presença digital deficiente.
+**Saída:** pipeline lead novo → qualificado com evidências persistidas e lotes retomáveis.
 
 ### P7 — Brand Intelligence e Site Factory
 Análise de identidade visual, `brand-profile.json`, Astro + Tailwind, 10 famílias de layout,
@@ -70,6 +73,10 @@ titularidade do cliente, renovações anuais de R$ 99.
 
 ### P11 — CRM e negociação
 Máquina de estados completa, follow-ups, resumos, objeções, handoff humano, pós-venda.
+Funil persistente de prospecção ativa com 19 etapas principais (empresa → conversa
+estabelecida → negociação → PIX → pagamento informado → transferência → venda confirmada) e
+estados de exceção (recusa, falha, contato inválido, descarte). Meta calculada em conversas
+estabelecidas, com retomada por checkpoint.
 **Saída:** negociação retomável ponta a ponta.
 
 ### P12 — Dashboard administrativo
@@ -77,11 +84,13 @@ React + Vite + Tailwind: campanhas, leads, CRM, conversas, sites, templates, pag
 domínios, renovações, tarefas, relatórios, configurações, logs, monitoramento, pausa e intervenção.
 Ações administrativas: confirmar/rejeitar pagamento, assumir atendimento, devolver ao Codex,
 registrar saldo, finalizar contratação, publicar site definitivo, registrar domínio e programar
-renovação.
+renovação. Relatório de campanha separando prospecção, contato, conversa estabelecida,
+negociação e venda (taxas, receita potencial e confirmada).
 **Saída:** operação administrável sem terminal.
 
 ### P13 — Agendador e recuperação
 Worker de tarefas, retry com backoff, checkpoints, retomada após reinício, acompanhamentos.
+Inclui reconciliação de campanha (`campaign_sync`) e retomada do último checkpoint de lote/meta.
 **Saída:** operação resumível após queda/reboot.
 
 ### P14 — Segurança, backups e restauração

@@ -80,3 +80,18 @@ Demonstrações comerciais (antes do fechamento) são publicadas como preview n�
 - Assinatura do Rafael é permitida como assinatura comercial autorizada.
 - Se perguntado se é humano/bot: responder com honestidade que é atendimento automatizado da Luminor.
 - Recusa/opt-out é imediato e definitivo até nova autorização explícita do cliente.
+
+## Prospecção e contato comercial
+
+- A autorização do Rafael para prospectar **não substitui** a autorização do destinatário.
+- Nenhuma abordagem sem canal de WhatsApp validado e autorização de contato registrada.
+- A meta de campanha ("busque 30 clientes") é de **conversas comerciais estabelecidas**, não de
+  empresas encontradas, telefones, mensagens enviadas, entregues ou lidas.
+- Só conta como contato real: empresa real + WhatsApp válido + autorização + mensagem enviada +
+  resposta humana relevante + conversa estabelecida. Cada empresa conta uma vez por campanha.
+- Respostas automáticas, de ausência, de bot, número inválido, recusa imediata e duplicidade não contam.
+- Pesquisa em lotes controlados com limites de duração, volume, custo e tentativas; ao atingir a meta,
+  encerra-se a aquisição, mas não as negociações abertas.
+- Verificação de número no WhatsApp **nunca** é contato comercial.
+- Não desenvolver site completo antes de validar o canal e registrar a autorização.
+- Não contornar bloqueios, limites ou proteções anti-spam do WhatsApp.
