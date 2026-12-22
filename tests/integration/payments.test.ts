@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createAdminAuthorization, type AdminAuthorization } from "../../src/services/admin-authorization.js";
 import { createTestServices, type TestServices } from "../helpers/test-services.js";
+
+const ADMIN_TOKEN = "test-admin-token-123456";
+
+function adminAuth(actor = "human:test"): AdminAuthorization {
+  return createAdminAuthorization({ actor, token: ADMIN_TOKEN, expectedToken: ADMIN_TOKEN });
+}
 
 describe("financeiro PIX manual (integração SQLite)", () => {
   let ctx: TestServices;
@@ -105,7 +112,7 @@ describe("financeiro PIX manual (integração SQLite)", () => {
 
     const confirmed = ctx.services.payments.adminConfirmPayment({
       paymentId: reported.payment.id,
-      actor: "human:test",
+      authorization: adminAuth(),
       note: "Extrato conferido",
     });
     expect(confirmed.status).toBe("confirmed");
@@ -126,7 +133,7 @@ describe("financeiro PIX manual (integração SQLite)", () => {
     const rejected = ctx.services.payments.adminRejectPayment({
       paymentId: reported.payment.id,
       reason: "Comprovante ilegível",
-      actor: "human:test",
+      authorization: adminAuth(),
     });
     expect(rejected.status).toBe("rejected");
     expect(ctx.services.deals.get(deal.id).paidCents).toBe(0);
@@ -139,7 +146,7 @@ describe("financeiro PIX manual (integração SQLite)", () => {
     expect(deposit.payment.amountCents).toBe(14_850);
 
     const reportedDeposit = ctx.services.payments.reportReceived({ dealId: deal.id, conversationId: conversation.id });
-    ctx.services.payments.adminConfirmPayment({ paymentId: reportedDeposit.payment.id, actor: "human:test" });
+    ctx.services.payments.adminConfirmPayment({ paymentId: reportedDeposit.payment.id, authorization: adminAuth() });
 
     let dealAfter = ctx.services.deals.get(deal.id);
     expect(dealAfter.paidCents).toBe(14_850);
@@ -156,7 +163,7 @@ describe("financeiro PIX manual (integração SQLite)", () => {
     expect(balance.payment.amountCents).toBe(14_850);
 
     const reportedBalance = ctx.services.payments.reportReceived({ dealId: deal.id, conversationId: conversation.id });
-    ctx.services.payments.adminConfirmPayment({ paymentId: reportedBalance.payment.id, actor: "human:test" });
+    ctx.services.payments.adminConfirmPayment({ paymentId: reportedBalance.payment.id, authorization: adminAuth() });
 
     dealAfter = ctx.services.deals.get(deal.id);
     expect(dealAfter.paidCents).toBe(29_700);
@@ -166,7 +173,7 @@ describe("financeiro PIX manual (integração SQLite)", () => {
   it("bloqueia registro de saldo sem aprovação do cliente", () => {
     const { deal } = setup("deposit_balance");
     expect(() =>
-      ctx.services.payments.adminRegisterBalancePayment({ dealId: deal.id, actor: "human:test" }),
+      ctx.services.payments.adminRegisterBalancePayment({ dealId: deal.id, authorization: adminAuth() }),
     ).toThrow(/provação/i);
   });
 
@@ -178,5 +185,43 @@ describe("financeiro PIX manual (integração SQLite)", () => {
     expect(awaiting).toHaveLength(1);
     expect(awaiting[0]?.companyName).toBe("Empresa PIX");
     expect(awaiting[0]?.reportedCents).toBe(29_700);
+  });
+
+  it("bloqueia confirmação administrativa sem autorização humana válida", () => {
+    const { deal, conversation } = setup("full");
+    ctx.services.payments.registerInstructionsSent({ dealId: deal.id });
+    const reported = ctx.services.payments.reportReceived({ dealId: deal.id, conversationId: conversation.id });
+    expect(() =>
+      ctx.services.payments.adminConfirmPayment({
+        paymentId: reported.payment.id,
+        authorization: {} as never,
+      }),
+    ).toThrow(/autoriza/i);
+    expect(ctx.services.payments.getPayment(reported.payment.id).status).toBe("reported");
+    expect(ctx.services.deals.get(deal.id).paidCents).toBe(0);
+  });
+
+  it("exige domínio e HTTPS na publicação e entrega definitivas", () => {
+    const { deal, conversation } = setup("full");
+    ctx.services.payments.registerInstructionsSent({ dealId: deal.id });
+    const reported = ctx.services.payments.reportReceived({ dealId: deal.id, conversationId: conversation.id });
+    ctx.services.payments.adminConfirmPayment({ paymentId: reported.payment.id, authorization: adminAuth() });
+
+    ctx.services.deals.transition(deal.id, "in_production");
+    ctx.services.deals.transition(deal.id, "client_review");
+    ctx.services.deals.transition(deal.id, "paid_in_full");
+
+    expect(() => ctx.services.deals.transition(deal.id, "published")).toThrow(/Publicação definitiva bloqueada/);
+
+    const domain = ctx.services.domains.register({
+      leadId: conversation.leadId,
+      fqdn: "empresa-pix.com.br",
+      actor: "human:test",
+    });
+    ctx.services.domains.linkNetlify(domain.id, true, "human:test");
+    ctx.services.domains.setHttpsValid(domain.id, true, "human:test");
+
+    expect(ctx.services.deals.transition(deal.id, "published").stage).toBe("published");
+    expect(ctx.services.deals.transition(deal.id, "delivered").stage).toBe("delivered");
   });
 });

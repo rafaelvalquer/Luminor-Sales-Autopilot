@@ -1,4 +1,4 @@
-import { and, desc, eq, type SQL } from "drizzle-orm";
+import { and, desc, eq, gt, type SQL } from "drizzle-orm";
 import { AuthorizationError, NotFoundError, ValidationError } from "../core/errors.js";
 import { ID_PREFIX, newId } from "../core/ids.js";
 import { detectOptOut } from "../core/opt-out.js";
@@ -91,6 +91,29 @@ export function createConversationService(ctx: ServiceContext, deps: { tasks: Ta
       .get()!;
   }
 
+  /** Invalida envios ainda não realizados e suas tarefas (handoff, pausa, opt-out). */
+  function cancelPendingOutbound(conversationId: string, reason: string): { cancelledMessages: number } {
+    const queued = ctx.db
+      .select()
+      .from(messages)
+      .where(and(eq(messages.conversationId, conversationId), eq(messages.status, "queued")))
+      .all();
+    for (const message of queued) {
+      ctx.db.update(messages).set({ status: "cancelled" }).where(eq(messages.id, message.id)).run();
+      deps.tasks.cancelByDedupeKey(`whatsapp.send:${message.id}`, reason);
+    }
+    if (queued.length > 0) {
+      recordAudit(ctx, {
+        actor: "system",
+        action: "message.outbound_cancelled",
+        entityType: "conversation",
+        entityId: conversationId,
+        detail: { reason, count: queued.length },
+      });
+    }
+    return { cancelledMessages: queued.length };
+  }
+
   return {
     getConversation,
     getLead,
@@ -98,6 +121,32 @@ export function createConversationService(ctx: ServiceContext, deps: { tasks: Ta
     ensureConversation(leadId: string, channel = "whatsapp"): ConversationRow {
       getLead(leadId);
       return ensureConversation(leadId, channel);
+    },
+
+    cancelPendingOutbound(conversationId: string, reason: string) {
+      getConversation(conversationId);
+      return cancelPendingOutbound(conversationId, reason);
+    },
+
+    cancelPendingOutboundForLead(leadId: string, reason: string) {
+      getLead(leadId);
+      const rows = ctx.db.select().from(conversations).where(eq(conversations.leadId, leadId)).all();
+      let cancelledMessages = 0;
+      for (const row of rows) cancelledMessages += cancelPendingOutbound(row.id, reason).cancelledMessages;
+      return { conversations: rows.length, cancelledMessages };
+    },
+
+    /** Revalidação obrigatória pelo worker antes de enviar qualquer mensagem. */
+    validateOutboundSend(messageId: string) {
+      const message = getMessage(messageId);
+      if (message.direction !== "outbound") throw new AuthorizationError("Somente mensagens outbound podem ser enviadas.");
+      if (message.status !== "queued") throw new AuthorizationError(`Mensagem não está pendente (status ${message.status}).`);
+      const conversation = getConversation(message.conversationId);
+      const lead = getLead(conversation.leadId);
+      if (conversation.status !== "open") throw new AuthorizationError("Conversa não está aberta para envio.");
+      if (lead.doNotContact) throw new AuthorizationError("Lead marcado do_not_contact.");
+      if (!lead.contactAuthorized) throw new AuthorizationError("Contato não autorizado.");
+      return { message, conversation, lead };
     },
 
     /**
@@ -173,6 +222,7 @@ export function createConversationService(ctx: ServiceContext, deps: { tasks: Ta
             })
             .where(eq(leads.id, input.leadId))
             .run();
+          cancelPendingOutbound(conversation.id, "opt_out");
         }
 
         ctx.db
@@ -326,6 +376,7 @@ export function createConversationService(ctx: ServiceContext, deps: { tasks: Ta
     list(filter: { status?: string; onlyUnread?: boolean; limit?: number } = {}) {
       const conditions: SQL[] = [];
       if (filter.status) conditions.push(eq(conversations.status, filter.status));
+      if (filter.onlyUnread) conditions.push(gt(conversations.unreadCount, 0));
       const limit = Math.min(Math.max(filter.limit ?? 50, 1), 200);
       const base = ctx.db
         .select({
@@ -346,7 +397,7 @@ export function createConversationService(ctx: ServiceContext, deps: { tasks: Ta
         .innerJoin(leads, eq(conversations.leadId, leads.id));
       const withWhere = conditions.length > 0 ? base.where(and(...conditions)) : base;
       const rows = withWhere.orderBy(desc(conversations.lastMessageAt), desc(conversations.updatedAt)).limit(limit).all();
-      return filter.onlyUnread ? rows.filter((row) => row.unreadCount > 0) : rows;
+      return rows;
     },
 
     getContext(input: { conversationId?: string; leadId?: string; messageLimit?: number }) {
@@ -403,6 +454,7 @@ export function createConversationService(ctx: ServiceContext, deps: { tasks: Ta
         .set({ status: "paused", pauseReason: reason, updatedAt: now })
         .where(eq(conversations.id, conversationId))
         .run();
+      cancelPendingOutbound(conversationId, `paused: ${reason}`);
       recordAudit(ctx, { actor: "codex", action: "conversation.paused", entityType: "conversation", entityId: conversationId, detail: { reason } });
       return getConversation(conversationId);
     },
@@ -423,6 +475,7 @@ export function createConversationService(ctx: ServiceContext, deps: { tasks: Ta
         })
         .where(eq(conversations.id, conversationId))
         .run();
+      cancelPendingOutbound(conversationId, `handoff: ${reason}`);
       recordAudit(ctx, {
         actor,
         action: "conversation.handoff_to_human",

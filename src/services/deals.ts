@@ -154,22 +154,25 @@ export function createDealService(ctx: ServiceContext) {
       if (to === "paid_in_full" && paid < deal.totalCents) {
         throw new BusinessRuleError("Quitação integral não confirmada pelo gateway.", { paid, total: deal.totalCents });
       }
-      if (to === "published") {
+  if (to === "delivered") {
+    const domainState = domainStateFor(deal.leadId);
+    if (!domainState.domainConfigured || !domainState.httpsValid) {
+      throw new BusinessRuleError("Entrega definitiva exige domínio configurado e HTTPS válido.", domainState);
+    }
+  }
+  if (to === "published") {
         const domainState = domainStateFor(deal.leadId);
         const decision = canPublishDefinitively({
           modality: deal.modality && isPaymentModality(deal.modality) ? deal.modality : null,
           paidCents: paid,
           clientApproved: Boolean(deal.clientApprovedAt),
-          requireDomain: options.requireDomain ?? false,
+          requireDomain: options.requireDomain ?? true,
           domainConfigured: domainState.domainConfigured,
           httpsValid: domainState.httpsValid,
         });
         if (!decision.allowed) {
           throw new BusinessRuleError("Publicação definitiva bloqueada.", { reasons: decision.reasons });
         }
-      }
-      if (to === "delivered" && deal.stage !== "published") {
-        throw new BusinessRuleError("Entrega exige publicação definitiva.");
       }
 
       const cancelled = to === "cancelled";

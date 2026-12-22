@@ -122,4 +122,65 @@ describe("conversas e mensagens (integração SQLite)", () => {
     expect(context.messages[0]?.untrusted).toBe(true);
     expect(context.contentTrustNote).toMatch(/não confiável/);
   });
+
+  it("filtra não lidas no SQL antes da paginação", () => {
+    const leadA = ctx.services.leads.upsert({ companyName: "A", source: "teste" });
+    const leadB = ctx.services.leads.upsert({ companyName: "B", source: "teste" });
+    const leadC = ctx.services.leads.upsert({ companyName: "C", source: "teste" });
+    const convA = ctx.services.conversations.ingestInbound({ leadId: leadA.id, externalId: "a1", body: "A", receivedAt: 1_000 }).conversation;
+    const convB = ctx.services.conversations.ingestInbound({ leadId: leadB.id, externalId: "b1", body: "B", receivedAt: 2_000 }).conversation;
+    const convC = ctx.services.conversations.ingestInbound({ leadId: leadC.id, externalId: "c1", body: "C", receivedAt: 3_000 }).conversation;
+    ctx.services.conversations.markRead(convB.id);
+    ctx.services.conversations.markRead(convC.id);
+
+    // A conversa não lida (A) é a mais antiga: sem o filtro no SQL, o limite 1 pegaria C.
+    const rows = ctx.services.conversations.list({ onlyUnread: true, limit: 1 });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.id).toBe(convA.id);
+  });
+
+  it("cancela envios pendentes no handoff, na pausa, no opt-out e no DNC", () => {
+    function authorizedLead(name: string, phone: string) {
+      return ctx.services.leads.upsert({
+        companyName: name,
+        phone,
+        whatsappId: phone,
+        source: "manual",
+        contactAuthorized: true,
+      });
+    }
+
+    // handoff
+    const lead1 = authorizedLead("Handoff", "11911110001");
+    const conv1 = ctx.services.conversations.ensureConversation(lead1.id);
+    const q1 = ctx.services.conversations.queueReply({ conversationId: conv1.id, body: "Oi 1" });
+    ctx.services.conversations.handoffToHuman(conv1.id, "teste");
+    expect(ctx.services.conversations.listMessages(conv1.id)[0]?.status).toBe("cancelled");
+    expect(ctx.services.tasks.get(q1.task.id)?.status).toBe("cancelled");
+    expect(() => ctx.services.conversations.validateOutboundSend(q1.message.id)).toThrow(/pendente/);
+
+    // pausa
+    const lead2 = authorizedLead("Pausa", "11911110002");
+    const conv2 = ctx.services.conversations.ensureConversation(lead2.id);
+    const q2 = ctx.services.conversations.queueReply({ conversationId: conv2.id, body: "Oi 2" });
+    ctx.services.conversations.pause(conv2.id, "teste");
+    expect(ctx.services.conversations.listMessages(conv2.id)[0]?.status).toBe("cancelled");
+    expect(ctx.services.tasks.get(q2.task.id)?.status).toBe("cancelled");
+
+    // opt-out
+    const lead3 = authorizedLead("Optout", "11911110003");
+    const conv3 = ctx.services.conversations.ensureConversation(lead3.id);
+    const q3 = ctx.services.conversations.queueReply({ conversationId: conv3.id, body: "Oi 3" });
+    ctx.services.conversations.ingestInbound({ leadId: lead3.id, externalId: "optout-1", body: "Pare de me mandar mensagens" });
+    expect(ctx.services.conversations.listMessages(conv3.id).find((m) => m.id === q3.message.id)?.status).toBe("cancelled");
+    expect(ctx.services.tasks.get(q3.task.id)?.status).toBe("cancelled");
+
+    // do_not_contact via serviço de leads
+    const lead4 = authorizedLead("DNC", "11911110004");
+    const conv4 = ctx.services.conversations.ensureConversation(lead4.id);
+    const q4 = ctx.services.conversations.queueReply({ conversationId: conv4.id, body: "Oi 4" });
+    ctx.services.leads.markDoNotContact(lead4.id, "pedido do cliente");
+    expect(ctx.services.conversations.listMessages(conv4.id)[0]?.status).toBe("cancelled");
+    expect(ctx.services.tasks.get(q4.task.id)?.status).toBe("cancelled");
+  });
 });

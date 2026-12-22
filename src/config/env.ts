@@ -12,7 +12,8 @@ const EnvSchema = z.object({
   LUMINOR_DB_PATH: z.string().min(1).default("data/luminor.db"),
   LUMINOR_API_HOST: z.string().default("127.0.0.1"),
   LUMINOR_API_PORT: z.coerce.number().int().min(1).max(65535).default(4780),
-  LUMINOR_INTERNAL_TOKEN: z.string().min(16).optional(),
+  LUMINOR_ADMIN_TOKEN: z.string().min(16).optional(),
+  LUMINOR_OPERATOR_TOKEN: z.string().min(16).optional(),
   LUMINOR_OPERATOR_NAME: z.string().default("Rafael"),
   LUMINOR_COMPANY_NAME: z.string().default("Luminor Software"),
   LUMINOR_AUTOMATION_PAUSED: z

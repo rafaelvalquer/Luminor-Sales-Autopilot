@@ -4,7 +4,10 @@ import { buildApiServer } from "../../src/api/server.js";
 import { loadEnv } from "../../src/config/env.js";
 import { createTestServices, type TestServices } from "../helpers/test-services.js";
 
-const TOKEN = "test-token-1234567890";
+const OPERATOR_TOKEN = "test-operator-token-123";
+const ADMIN_TOKEN = "test-admin-token-1234";
+const operatorHeaders = { "x-operator-token": OPERATOR_TOKEN };
+const adminHeaders = { "x-admin-token": ADMIN_TOKEN };
 
 describe("API local (Fastify inject)", () => {
   let ctx: TestServices;
@@ -12,7 +15,10 @@ describe("API local (Fastify inject)", () => {
 
   beforeEach(async () => {
     ctx = createTestServices();
-    const env = loadEnv({ LUMINOR_INTERNAL_TOKEN: TOKEN } as NodeJS.ProcessEnv);
+    const env = loadEnv({
+      LUMINOR_OPERATOR_TOKEN: OPERATOR_TOKEN,
+      LUMINOR_ADMIN_TOKEN: ADMIN_TOKEN,
+    } as NodeJS.ProcessEnv);
     app = await buildApiServer({ services: ctx.services, env, logger: pino({ level: "silent" }) });
   });
 
@@ -37,64 +43,89 @@ describe("API local (Fastify inject)", () => {
     const invalid = await app.inject({
       method: "POST",
       url: "/internal/automation/pause",
-      headers: { "x-internal-token": "token-errado" },
+      headers: { "x-operator-token": "token-errado" },
       payload: {},
     });
     expect(invalid.statusCode).toBe(401);
   });
 
-  it("pausa e retoma a automação com token válido", async () => {
+  it("separa autenticação operacional da administrativa", async () => {
+    const statusOk = await app.inject({ method: "GET", url: "/internal/status", headers: operatorHeaders });
+    expect(statusOk.statusCode).toBe(200);
+
+    // Token administrativo não serve como operacional.
+    const statusWrong = await app.inject({ method: "GET", url: "/internal/status", headers: adminHeaders });
+    expect(statusWrong.statusCode).toBe(401);
+
+    // Token operacional não confirma pagamento.
+    const confirmWrong = await app.inject({
+      method: "POST",
+      url: "/internal/admin/payments/pay_x/confirm",
+      headers: operatorHeaders,
+      payload: {},
+    });
+    expect(confirmWrong.statusCode).toBe(401);
+
+    // Token administrativo não pausa a operação.
+    const pauseWrong = await app.inject({
+      method: "POST",
+      url: "/internal/automation/pause",
+      headers: adminHeaders,
+      payload: {},
+    });
+    expect(pauseWrong.statusCode).toBe(401);
+  });
+
+  it("pausa e retoma a automação com token operacional", async () => {
     const pause = await app.inject({
       method: "POST",
       url: "/internal/automation/pause",
-      headers: { "x-internal-token": TOKEN },
+      headers: operatorHeaders,
       payload: { reason: "teste" },
     });
     expect(pause.statusCode).toBe(200);
     expect(pause.json().paused).toBe(true);
 
-    const status = await app.inject({
-      method: "GET",
-      url: "/internal/status",
-      headers: { "x-internal-token": TOKEN },
-    });
+    const status = await app.inject({ method: "GET", url: "/internal/status", headers: operatorHeaders });
     expect(status.statusCode).toBe(200);
     expect(status.json().automation.paused).toBe(true);
 
     const resume = await app.inject({
       method: "POST",
       url: "/internal/automation/resume",
-      headers: { "x-internal-token": TOKEN },
+      headers: operatorHeaders,
     });
     expect(resume.statusCode).toBe(200);
     expect(resume.json().paused).toBe(false);
   });
 
-  it("nega endpoints internos quando o token não está configurado", async () => {
+  it("nega endpoints internos quando os tokens não estão configurados", async () => {
     const env = loadEnv({} as NodeJS.ProcessEnv);
     const bare = await buildApiServer({ services: ctx.services, env, logger: pino({ level: "silent" }) });
-    const response = await bare.inject({ method: "GET", url: "/internal/status" });
+    const response = await bare.inject({ method: "GET", url: "/internal/status", headers: operatorHeaders });
     expect(response.statusCode).toBe(503);
     await bare.close();
   });
 
   it("permite ao administrador configurar a chave PIX", async () => {
-    const headers = { "x-internal-token": TOKEN };
     const update = await app.inject({
       method: "PUT",
       url: "/internal/settings/pix",
-      headers,
+      headers: adminHeaders,
       payload: { keyType: "EMAIL", key: "financeiro@luminor.test" },
     });
     expect(update.statusCode).toBe(200);
     expect(update.json().key).toBe("financeiro@luminor.test");
 
-    const settings = await app.inject({ method: "GET", url: "/internal/settings", headers });
-    expect(settings.json().pix).toMatchObject({ keyType: "EMAIL", key: "financeiro@luminor.test", configured: true });
+    const settings = await app.inject({ method: "GET", url: "/internal/settings", headers: adminHeaders });
+    expect(settings.json().pix).toMatchObject({
+      keyType: "EMAIL",
+      key: "financeiro@luminor.test",
+      configured: true,
+    });
   });
 
   it("confirma pagamento informado somente pelo endpoint administrativo", async () => {
-    const headers = { "x-internal-token": TOKEN };
     const lead = ctx.services.leads.upsert({
       companyName: "Empresa API",
       phone: "11933332222",
@@ -112,7 +143,7 @@ describe("API local (Fastify inject)", () => {
     const response = await app.inject({
       method: "POST",
       url: `/internal/admin/payments/${reported.payment.id}/confirm`,
-      headers,
+      headers: adminHeaders,
       payload: { note: "Extrato conferido no teste" },
     });
     expect(response.statusCode).toBe(200);
@@ -121,14 +152,13 @@ describe("API local (Fastify inject)", () => {
   });
 
   it("assume e devolve atendimento entre humano e Codex", async () => {
-    const headers = { "x-internal-token": TOKEN };
     const lead = ctx.services.leads.upsert({ companyName: "Empresa Handoff", phone: "11922221111", source: "teste" });
     const conversation = ctx.services.conversations.ensureConversation(lead.id);
 
     const assumed = await app.inject({
       method: "POST",
       url: `/internal/admin/conversations/${conversation.id}/assume`,
-      headers,
+      headers: adminHeaders,
     });
     expect(assumed.statusCode).toBe(200);
     expect(assumed.json().status).toBe("human");
@@ -136,7 +166,7 @@ describe("API local (Fastify inject)", () => {
     const returned = await app.inject({
       method: "POST",
       url: `/internal/admin/conversations/${conversation.id}/return-to-codex`,
-      headers,
+      headers: adminHeaders,
     });
     expect(returned.statusCode).toBe(200);
     expect(returned.json().status).toBe("open");

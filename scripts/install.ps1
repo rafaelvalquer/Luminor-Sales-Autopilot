@@ -36,14 +36,20 @@ if (-not $SkipInstall) {
 
 if (-not (Test-Path ".env")) {
   Copy-Item ".env.example" ".env"
-  $bytes = New-Object byte[] 32
-  [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
-  $token = -join ($bytes | ForEach-Object { $_.ToString("x2") })
+  function New-Token {
+    $bytes = New-Object byte[] 32
+    [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+    return (-join ($bytes | ForEach-Object { $_.ToString("x2") }))
+  }
+  $operatorToken = New-Token
+  $adminToken = New-Token
   $content = Get-Content ".env" | ForEach-Object {
-    if ($_ -match '^LUMINOR_INTERNAL_TOKEN=') { "LUMINOR_INTERNAL_TOKEN=$token" } else { $_ }
+    if ($_ -match '^LUMINOR_OPERATOR_TOKEN=') { "LUMINOR_OPERATOR_TOKEN=$operatorToken" }
+    elseif ($_ -match '^LUMINOR_ADMIN_TOKEN=') { "LUMINOR_ADMIN_TOKEN=$adminToken" }
+    else { $_ }
   }
   $content | Set-Content ".env"
-  Write-Host ".env criado com LUMINOR_INTERNAL_TOKEN aleatorio." -ForegroundColor Yellow
+  Write-Host ".env criado com tokens operacional e administrativo aleatorios." -ForegroundColor Yellow
 } else {
   Write-Host ".env existente preservado."
 }

@@ -58,4 +58,47 @@ describe("fila de tarefas (integração SQLite)", () => {
     expect(ctx.services.tasks.claimNext(["later"])).toBeNull();
     expect(ctx.services.tasks.claimNext(["later"], future)).not.toBeNull();
   });
+
+  it("recupera tarefa abandonada quando o lease expira", () => {
+    const task = ctx.services.tasks.enqueue({ type: "lease.test", dueAt: 0, maxAttempts: 3 });
+    const first = ctx.services.tasks.claimNext(["lease.test"], 1_000, { leaseMs: 1_000, workerId: "w1" });
+    expect(first?.attempts).toBe(1);
+
+    // sem heartbeat, o lease vence em 2000 e outro worker recupera
+    const recovered = ctx.services.tasks.claimNext(["lease.test"], 2_001, { leaseMs: 1_000, workerId: "w2" });
+    expect(recovered?.id).toBe(task.id);
+    expect(recovered?.attempts).toBe(2);
+    expect(recovered?.lockedBy).toBe("w2");
+  });
+
+  it("heartbeat renova o lease e impede recuperação precoce", () => {
+    const task = ctx.services.tasks.enqueue({ type: "lease.hb", dueAt: 0, maxAttempts: 3 });
+    ctx.services.tasks.claimNext(["lease.hb"], 1_000, { leaseMs: 1_000, workerId: "w1" });
+
+    const beat = ctx.services.tasks.heartbeat(task.id, { now: 1_500, leaseMs: 1_000, workerId: "w1" });
+    expect(beat.ok).toBe(true);
+    expect(ctx.services.tasks.claimNext(["lease.hb"], 2_200)).toBeNull();
+    expect(ctx.services.tasks.claimNext(["lease.hb"], 2_600)?.id).toBe(task.id);
+  });
+
+  it("lease expirado com tentativas esgotadas vira failed", () => {
+    const task = ctx.services.tasks.enqueue({ type: "lease.dead", dueAt: 0, maxAttempts: 1 });
+    ctx.services.tasks.claimNext(["lease.dead"], 1_000, { leaseMs: 1_000 });
+    expect(ctx.services.tasks.claimNext(["lease.dead"], 2_001)).toBeNull();
+    expect(ctx.services.tasks.get(task.id)?.status).toBe("failed");
+  });
+
+  it("heartbeat rejeita tarefa não reservada ou lease vencido", () => {
+    const pending = ctx.services.tasks.enqueue({ type: "lease.invalid", dueAt: 0 });
+    expect(ctx.services.tasks.heartbeat(pending.id, { now: 1_000 }).ok).toBe(false);
+    ctx.services.tasks.claimNext(["lease.invalid"], 1_000, { leaseMs: 1_000 });
+    expect(ctx.services.tasks.heartbeat(pending.id, { now: 2_001 }).ok).toBe(false);
+  });
+
+  it("cancela tarefa pela chave de deduplicação", () => {
+    const task = ctx.services.tasks.enqueue({ type: "outbox", dedupeKey: "send:msg_1" });
+    const cancelled = ctx.services.tasks.cancelByDedupeKey("send:msg_1", "handoff");
+    expect(cancelled?.id).toBe(task.id);
+    expect(ctx.services.tasks.get(task.id)?.status).toBe("cancelled");
+  });
 });

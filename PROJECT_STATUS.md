@@ -2,7 +2,7 @@
 
 **Última atualização:** 2026-12-22 (revisão de escopo: PIX manual, sem gateway externo)
 **Fase atual:** P0–P3 concluídas; P4 parcial; núcleo de P9 (financeiro manual + transferência humana) implementado.
-**Qualidade:** `npm run typecheck` limpo; `npm test` com 13 arquivos e 82 testes passando.
+**Qualidade:** `npm run typecheck` limpo; `npm test` com 13 arquivos e 92 testes passando.
 
 ## Entregue
 
@@ -37,6 +37,15 @@
 - Ferramentas: condições de pagamento, mensagem PIX, registro de instruções, registro de pagamento informado, status financeiro, saldo restante, vendas aguardando confirmação, transferência para humano e geração de resumo da venda.
 - Ao informar pagamento/comprovante: `reported` (PAYMENT_REPORTED), tarefa de confirmação, conversa transferida para humano, resumo persistido, respostas automáticas suspensas.
 - Confirmação/rejeição apenas na API administrativa, com data, valor, autor e auditoria.
+
+### Correções técnicas (Prioridade 1)
+- Tarefas com lease, heartbeat, timeout e recuperação de tarefas abandonadas; dead letter quando esgota tentativas.
+- Autenticação operacional (`x-operator-token`) separada da administrativa (`x-admin-token`).
+- Confirmação de pagamento exige autorização humana criada pela API; o Codex não consegue fabricá-la.
+- Filtro de conversas não lidas aplicado no SQL antes da paginação.
+- Envios pendentes cancelados (mensagem + tarefa) em handoff, pausa, opt-out e `do_not_contact`; worker deve revalidar antes de enviar.
+- Publicação e entrega definitivas exigem domínio ativo e HTTPS válido.
+- Testes de regressão para cada correção.
 
 ## Próximos passos
 

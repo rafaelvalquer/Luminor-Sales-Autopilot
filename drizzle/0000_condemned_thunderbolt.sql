@@ -258,6 +258,9 @@ CREATE TABLE `tasks` (
 	`attempts` integer DEFAULT 0 NOT NULL,
 	`max_attempts` integer DEFAULT 3 NOT NULL,
 	`last_error` text,
+	`locked_by` text,
+	`lease_expires_at` integer,
+	`heartbeat_at` integer,
 	`dedupe_key` text,
 	`created_at` integer NOT NULL,
 	`updated_at` integer NOT NULL

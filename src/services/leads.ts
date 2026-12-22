@@ -6,6 +6,7 @@ import { scoreLead, type LeadScoreResult, type LeadSignals } from "../domain/lea
 import { assertLeadTransition, type LeadStatus } from "../domain/pipeline.js";
 import { conversations, leads } from "../db/schema.js";
 import { recordAudit, recordEvent } from "./audit.js";
+import type { ConversationService } from "./conversations.js";
 import type { ServiceContext } from "./context.js";
 
 export type LeadRow = typeof leads.$inferSelect;
@@ -99,7 +100,10 @@ function deriveSignals(lead: LeadRow, overrides: Partial<LeadSignals> = {}): Lea
   };
 }
 
-export function createLeadService(ctx: ServiceContext) {
+export function createLeadService(
+  ctx: ServiceContext,
+  deps: { conversations?: ConversationService } = {},
+) {
   function get(leadId: string): LeadRow {
     const row = ctx.db.select().from(leads).where(eq(leads.id, leadId)).get();
     if (!row) throw new NotFoundError("lead", leadId);
@@ -343,6 +347,7 @@ export function createLeadService(ctx: ServiceContext) {
           .set({ status: "paused", pauseReason: `do_not_contact: ${reason}`, updatedAt: now })
           .where(eq(conversations.leadId, leadId))
           .run();
+        deps.conversations?.cancelPendingOutboundForLead(leadId, "do_not_contact");
         recordAudit(ctx, { actor: "codex", action: "lead.do_not_contact", entityType: "lead", entityId: leadId, detail: { reason, previousStatus: lead.status } });
         recordEvent(ctx, { type: "lead.do_not_contact", entityType: "lead", entityId: leadId, payload: { reason } });
         return get(leadId);

@@ -3,6 +3,7 @@ import type { Logger } from "pino";
 import { LuminorError, serializeError } from "../core/errors.js";
 import type { Env } from "../config/env.js";
 import type { Services } from "../services/app.js";
+import { createAdminAuthorization } from "../services/admin-authorization.js";
 import { PIX_KEY_TYPES } from "../services/settings.js";
 
 export interface ApiDeps {
@@ -19,17 +20,42 @@ export async function buildApiServer(deps: ApiDeps) {
   const app = Fastify({ loggerInstance: deps.logger });
   const actor = `human:${deps.env.LUMINOR_OPERATOR_NAME}`;
 
-  const requireToken = async (request: FastifyRequest, reply: FastifyReply): Promise<void> => {
-    if (!deps.env.LUMINOR_INTERNAL_TOKEN) {
-      reply.code(503).send({ error: "internal_token_not_configured", message: "Defina LUMINOR_INTERNAL_TOKEN no .env." });
-      return;
-    }
-    const token = request.headers["x-internal-token"];
-    if (typeof token !== "string" || token !== deps.env.LUMINOR_INTERNAL_TOKEN) {
-      reply.code(401).send({ error: "unauthorized" });
-      return;
-    }
+  const headerValue = (request: FastifyRequest, name: string): string | undefined => {
+    const value = request.headers[name];
+    return typeof value === "string" ? value : undefined;
   };
+
+  /**
+   * Autenticação separada:
+   * - operacional (x-operator-token): status, pausa/retomada;
+   * - administrativa (x-admin-token): dinheiro, atendimento, configurações, publicação.
+   */
+  const requireToken = (kind: "operator" | "admin") =>
+    async (request: FastifyRequest, reply: FastifyReply): Promise<void> => {
+      const expected = kind === "admin" ? deps.env.LUMINOR_ADMIN_TOKEN : deps.env.LUMINOR_OPERATOR_TOKEN;
+      if (!expected) {
+        reply.code(503).send({
+          error: `${kind}_token_not_configured`,
+          message: `Defina ${kind === "admin" ? "LUMINOR_ADMIN_TOKEN" : "LUMINOR_OPERATOR_TOKEN"} no .env.`,
+        });
+        return;
+      }
+      const token = headerValue(request, kind === "admin" ? "x-admin-token" : "x-operator-token");
+      if (!token || token !== expected) {
+        reply.code(401).send({ error: "unauthorized" });
+        return;
+      }
+    };
+
+  const requireOperator = requireToken("operator");
+  const requireAdmin = requireToken("admin");
+
+  const adminAuthorization = (request: FastifyRequest) =>
+    createAdminAuthorization({
+      actor,
+      token: headerValue(request, "x-admin-token"),
+      expectedToken: deps.env.LUMINOR_ADMIN_TOKEN,
+    });
 
   app.get("/health", async () => {
     const automation = deps.services.settings.getAutomationState();
@@ -43,7 +69,7 @@ export async function buildApiServer(deps: ApiDeps) {
     };
   });
 
-  app.get("/internal/status", { preHandler: requireToken }, async () => {
+  app.get("/internal/status", { preHandler: requireOperator }, async () => {
     const tasks = deps.services.tasks.list({ status: "pending", limit: 10 });
     return {
       automation: deps.services.settings.getAutomationState(),
@@ -56,24 +82,24 @@ export async function buildApiServer(deps: ApiDeps) {
 
   app.post<{ Body: { reason?: string } }>(
     "/internal/automation/pause",
-    { preHandler: requireToken },
+    { preHandler: requireOperator },
     async (request) => deps.services.settings.setAutomationPaused(true, request.body?.reason ?? "manual"),
   );
 
-  app.post("/internal/automation/resume", { preHandler: requireToken }, async () =>
+  app.post("/internal/automation/resume", { preHandler: requireOperator }, async () =>
     deps.services.settings.setAutomationPaused(false),
   );
 
   // ---- Configuração (PIX editável pelo painel) ----
 
-  app.get("/internal/settings", { preHandler: requireToken }, async () => ({
+  app.get("/internal/settings", { preHandler: requireAdmin }, async () => ({
     automation: deps.services.settings.getAutomationState(),
     pix: deps.services.settings.getPixConfig(),
   }));
 
   app.put<{ Body: { keyType?: string; key?: string } }>(
     "/internal/settings/pix",
-    { preHandler: requireToken },
+    { preHandler: requireAdmin },
     async (request) => {
       const keyType = request.body?.keyType;
       const key = request.body?.key;
@@ -92,34 +118,34 @@ export async function buildApiServer(deps: ApiDeps) {
 
   app.get<{ Querystring: { status?: string } }>(
     "/internal/admin/payments",
-    { preHandler: requireToken },
+    { preHandler: requireAdmin },
     async (request) => deps.services.payments.list({ status: request.query.status }),
   );
 
-  app.get("/internal/admin/payments/awaiting-confirmation", { preHandler: requireToken }, async () =>
+  app.get("/internal/admin/payments/awaiting-confirmation", { preHandler: requireAdmin }, async () =>
     deps.services.payments.listAwaitingConfirmation(),
   );
 
   app.post<{ Params: { paymentId: string }; Body: { receivedAmountCents?: number; note?: string } }>(
     "/internal/admin/payments/:paymentId/confirm",
-    { preHandler: requireToken },
+    { preHandler: requireAdmin },
     async (request) =>
       deps.services.payments.adminConfirmPayment({
         paymentId: request.params.paymentId,
         receivedAmountCents: request.body?.receivedAmountCents,
-        actor,
+        authorization: adminAuthorization(request),
         note: request.body?.note,
       }),
   );
 
   app.post<{ Params: { paymentId: string }; Body: { reason?: string } }>(
     "/internal/admin/payments/:paymentId/reject",
-    { preHandler: requireToken },
+    { preHandler: requireAdmin },
     async (request) =>
       deps.services.payments.adminRejectPayment({
         paymentId: request.params.paymentId,
         reason: request.body?.reason ?? "Rejeitado pelo administrador",
-        actor,
+        authorization: adminAuthorization(request),
       }),
   );
 
@@ -127,25 +153,25 @@ export async function buildApiServer(deps: ApiDeps) {
 
   app.get<{ Querystring: { status?: string } }>(
     "/internal/admin/handoffs",
-    { preHandler: requireToken },
+    { preHandler: requireAdmin },
     async (request) => deps.services.handoffs.list({ status: request.query.status }),
   );
 
   app.post<{ Params: { handoffId: string } }>(
     "/internal/admin/handoffs/:handoffId/accept",
-    { preHandler: requireToken },
+    { preHandler: requireAdmin },
     async (request) => deps.services.handoffs.accept(request.params.handoffId, actor),
   );
 
   app.post<{ Params: { handoffId: string } }>(
     "/internal/admin/handoffs/:handoffId/return",
-    { preHandler: requireToken },
+    { preHandler: requireAdmin },
     async (request) => deps.services.handoffs.returnToCodex(request.params.handoffId, actor),
   );
 
   app.post<{ Params: { conversationId: string } }>(
     "/internal/admin/conversations/:conversationId/assume",
-    { preHandler: requireToken },
+    { preHandler: requireAdmin },
     async (request) =>
       deps.services.conversations.handoffToHuman(
         request.params.conversationId,
@@ -156,7 +182,7 @@ export async function buildApiServer(deps: ApiDeps) {
 
   app.post<{ Params: { conversationId: string } }>(
     "/internal/admin/conversations/:conversationId/return-to-codex",
-    { preHandler: requireToken },
+    { preHandler: requireAdmin },
     async (request) => deps.services.conversations.returnToCodex(request.params.conversationId, actor),
   );
 
@@ -164,19 +190,19 @@ export async function buildApiServer(deps: ApiDeps) {
 
   app.post<{ Params: { dealId: string }; Body: { amountCents?: number; note?: string } }>(
     "/internal/admin/deals/:dealId/balance-payment",
-    { preHandler: requireToken },
+    { preHandler: requireAdmin },
     async (request) =>
       deps.services.payments.adminRegisterBalancePayment({
         dealId: request.params.dealId,
         amountCents: request.body?.amountCents,
-        actor,
+        authorization: adminAuthorization(request),
         note: request.body?.note,
       }),
   );
 
   app.post<{ Params: { dealId: string }; Body: { requireDomain?: boolean; reason?: string } }>(
     "/internal/admin/deals/:dealId/publish",
-    { preHandler: requireToken },
+    { preHandler: requireAdmin },
     async (request) =>
       deps.services.deals.transition(request.params.dealId, "published", {
         actor,
@@ -187,7 +213,7 @@ export async function buildApiServer(deps: ApiDeps) {
 
   app.post<{ Params: { dealId: string } }>(
     "/internal/admin/deals/:dealId/finalize",
-    { preHandler: requireToken },
+    { preHandler: requireAdmin },
     async (request) =>
       deps.services.deals.transition(request.params.dealId, "delivered", {
         actor,
@@ -197,13 +223,13 @@ export async function buildApiServer(deps: ApiDeps) {
 
   app.get<{ Querystring: { leadId?: string } }>(
     "/internal/admin/domains",
-    { preHandler: requireToken },
+    { preHandler: requireAdmin },
     async (request) => deps.services.domains.list({ leadId: request.query.leadId }),
   );
 
   app.post<{ Body: { leadId?: string; fqdn?: string; registrar?: string; expiresAt?: string; notes?: string } }>(
     "/internal/admin/domains",
-    { preHandler: requireToken },
+    { preHandler: requireAdmin },
     async (request) => {
       const { leadId, fqdn, registrar, expiresAt, notes } = request.body ?? {};
       if (!leadId || !fqdn) return { error: "leadId e fqdn são obrigatórios" };
@@ -222,7 +248,7 @@ export async function buildApiServer(deps: ApiDeps) {
 
   app.post<{ Params: { domainId: string }; Body: { dueAt?: string } }>(
     "/internal/admin/domains/:domainId/renewal",
-    { preHandler: requireToken },
+    { preHandler: requireAdmin },
     async (request) => {
       const dueAt = request.body?.dueAt ? Date.parse(request.body.dueAt) : Number.NaN;
       if (Number.isNaN(dueAt)) return { error: "dueAt inválido (use ISO 8601)" };

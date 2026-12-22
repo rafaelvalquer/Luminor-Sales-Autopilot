@@ -46,8 +46,9 @@ hospedagem. Ativos a proteger:
 ## API local
 
 - Escuta apenas em `127.0.0.1`.
-- Endpoints internos exigem `x-internal-token`; sem token configurado respondem 503.
-- Token deve ter pelo menos 16 caracteres (validado no carregamento do ambiente).
+- Credenciais separadas: `x-operator-token` (operação) e `x-admin-token` (administração).
+- Sem o token correspondente configurado, o endpoint responde 503.
+- A confirmação financeira exige, além do token de admin, um objeto de autorização humana criado pela própria API; o Codex não o consegue fabricar.
 
 ## Auditoria
 

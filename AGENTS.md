@@ -114,6 +114,9 @@ O Codex se conecta ao MCP com:
 - Toda ferramenta MCP valida entrada com Zod, retorna erros estruturados e escreve auditoria.
 - SQLite em WAL com `busy_timeout`; múltiplos processos (MCP + API + worker) compartilham o banco.
 - Operações de escrita usam transação; integrações externas usam idempotência.
+- Tarefas reservadas com lease/heartbeat; tarefas abandonadas são recuperadas ou viram dead letter.
+- Autenticação operacional (`x-operator-token`) é distinta da administrativa (`x-admin-token`).
+- Ações administrativas exigem autorização humana criada pela API; nunca são ferramentas MCP.
 - Nenhum `setTimeout`/espera bloqueante em serviço de domínio; agendamento vai para `tasks`.
 - Testes não podem depender de rede, WhatsApp real, Netlify real ou registrador real; use fakes nas portas.
 - Nunca declarar homologação real sem evidência registrada em `TEST_MATRIX.md`.

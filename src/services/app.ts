@@ -33,11 +33,12 @@ export function createServices(options: CreateServicesOptions) {
     ...(options.pixKey ? { pixKey: options.pixKey } : {}),
   });
   const handoffs = createHandoffService(ctx, { conversations });
+  const leads = createLeadService(ctx, { conversations });
   return {
     ctx,
     tasks,
     campaigns: createCampaignService(ctx),
-    leads: createLeadService(ctx),
+    leads,
     conversations,
     deals: createDealService(ctx),
     handoffs,

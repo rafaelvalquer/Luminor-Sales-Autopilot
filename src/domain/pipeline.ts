@@ -72,7 +72,7 @@ const DEAL_TRANSITIONS: Record<DealStage, readonly DealStage[]> = {
   deposit_paid: ["in_production", "cancelled"],
   paid: ["in_production", "cancelled"],
   in_production: ["client_review", "cancelled"],
-  client_review: ["awaiting_balance", "in_production", "cancelled"],
+  client_review: ["awaiting_balance", "paid_in_full", "in_production", "cancelled"],
   awaiting_balance: ["paid_in_full", "cancelled"],
   paid_in_full: ["domain_setup", "published", "cancelled"],
   domain_setup: ["published", "cancelled"],

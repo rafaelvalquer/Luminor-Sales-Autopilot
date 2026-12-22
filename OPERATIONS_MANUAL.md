@@ -17,8 +17,8 @@ cd Luminor-Sales-Autopilot
 powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1
 ```
 
-O instalador verifica o Node, roda `npm install`, cria `.env` a partir de `.env.example` com um
-`LUMINOR_INTERNAL_TOKEN` aleatório, cria `data/`, aplica migrações, roda typecheck e testes.
+O instalador verifica o Node, roda `npm install`, cria `.env` a partir de `.env.example` com tokens
+operacional e administrativo aleatórios, cria `data/`, aplica migrações, roda typecheck e testes.
 
 Manual equivalente:
 
@@ -36,7 +36,8 @@ npm test
 | --- | --- | --- |
 | `LUMINOR_DB_PATH` | arquivo SQLite | `data/luminor.db` |
 | `LUMINOR_API_HOST` / `PORT` | API local | `127.0.0.1:4780` |
-| `LUMINOR_INTERNAL_TOKEN` | token dos endpoints internos (>= 16 chars) | vazio |
+| `LUMINOR_OPERATOR_TOKEN` | token operacional: status, pausa/retomada (>= 16 chars) | vazio |
+| `LUMINOR_ADMIN_TOKEN` | token administrativo: pagamentos, atendimento, configurações, publicação | vazio |
 | `LUMINOR_OPERATOR_NAME` | nome do operador | `Rafael` |
 | `LUMINOR_AUTOMATION_PAUSED` | pausa inicial | `false` |
 | `PIX_KEY_TYPE` / `PIX_KEY` | chave PIX (painel ou `.env`; nunca versionar) | `PHONE` / vazio |
@@ -70,11 +71,12 @@ npm run api
 ```
 
 - `GET /health` — público, estado básico.
-- `GET /internal/status` — exige `x-internal-token`.
-- `POST /internal/automation/pause` e `/resume` — pausa/retomada geral.
+- `GET /internal/status` — exige `x-operator-token`.
+- `POST /internal/automation/pause` e `/resume` — exigem `x-operator-token`.
+- Endpoints `/internal/admin/*` e `/internal/settings*` — exigem `x-admin-token`.
 
 ```powershell
-$headers = @{ "x-internal-token" = "<token do .env>" }
+$headers = @{ "x-operator-token" = "<token operacional do .env>" }
 Invoke-RestMethod -Method Post -Uri http://127.0.0.1:4780/internal/automation/pause -Headers $headers -ContentType "application/json" -Body '{"reason":"revisão manual"}'
 ```
 

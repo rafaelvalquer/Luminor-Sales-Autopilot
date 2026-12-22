@@ -5,6 +5,7 @@ import { assertSupportedAmount, quoteFor, PRODUCT, getBusinessRulesSnapshot } fr
 import { formatBRL } from "../domain/money.js";
 import { canTransitionDeal, type DealStage } from "../domain/pipeline.js";
 import { conversations, deals, leads, payments } from "../db/schema.js";
+import { assertAdminAuthorization, type AdminAuthorization } from "./admin-authorization.js";
 import { recordAudit, recordEvent } from "./audit.js";
 import type { ServiceContext } from "./context.js";
 import type { HandoffService, HandoffSummary } from "./handoffs.js";
@@ -27,7 +28,7 @@ export interface ReportReceivedInput {
 export interface AdminConfirmInput {
   paymentId: string;
   receivedAmountCents?: number;
-  actor: string;
+  authorization: AdminAuthorization;
   note?: string;
 }
 
@@ -483,12 +484,24 @@ export function createPaymentService(
     // ---- Ações administrativas (API/painel; NUNCA registradas no MCP) ----
 
     adminConfirmPayment(input: AdminConfirmInput): PaymentRow {
+      assertAdminAuthorization(input.authorization);
       return ctx.db.transaction(() =>
-        confirmPaymentInternal(input.paymentId, input.receivedAmountCents, input.actor, input.note),
+        confirmPaymentInternal(
+          input.paymentId,
+          input.receivedAmountCents,
+          input.authorization.actor,
+          input.note,
+        ),
       );
     },
 
-    adminRejectPayment(input: { paymentId: string; reason: string; actor: string }): PaymentRow {
+    adminRejectPayment(input: {
+      paymentId: string;
+      reason: string;
+      authorization: AdminAuthorization;
+    }): PaymentRow {
+      assertAdminAuthorization(input.authorization);
+      const actor = input.authorization.actor;
       return ctx.db.transaction(() => {
         const payment = getPayment(input.paymentId);
         if (!["pending", "reported"].includes(payment.status)) {
@@ -500,7 +513,7 @@ export function createPaymentService(
           .set({
             status: "rejected",
             rejectedAt: now,
-            rejectedBy: input.actor,
+            rejectedBy: actor,
             rejectionReason: input.reason,
             updatedAt: now,
           })
@@ -513,7 +526,7 @@ export function createPaymentService(
           dedupeKey: `payment.rejection:${payment.id}`,
         });
         recordAudit(ctx, {
-          actor: input.actor,
+          actor,
           action: "payment.rejected_manually",
           entityType: "payment",
           entityId: payment.id,
@@ -524,7 +537,13 @@ export function createPaymentService(
     },
 
     /** Registro administrativo do saldo recebido (após aprovação do cliente). */
-    adminRegisterBalancePayment(input: { dealId: string; amountCents?: number; actor: string; note?: string }): PaymentRow {
+    adminRegisterBalancePayment(input: {
+      dealId: string;
+      amountCents?: number;
+      authorization: AdminAuthorization;
+      note?: string;
+    }): PaymentRow {
+      assertAdminAuthorization(input.authorization);
       return ctx.db.transaction(() => {
         const deal = getDeal(input.dealId);
         if (deal.modality !== "deposit_balance") {
@@ -533,7 +552,7 @@ export function createPaymentService(
         if (!deal.clientApprovedAt) throw new BusinessRuleError("Aprovação do cliente pendente.");
         const payment = ensurePendingPayment(deal, "balance");
         const received = input.amountCents ?? Math.max(deal.totalCents - confirmedCentsForDeal(deal.id), 0);
-        return confirmPaymentInternal(payment.id, received, input.actor, input.note);
+        return confirmPaymentInternal(payment.id, received, input.authorization.actor, input.note);
       });
     },
   };

@@ -1,7 +1,7 @@
 # TEST_MATRIX.md
 
 **Execução:** `npm test` (Vitest) e `npm run typecheck`.
-**Último resultado:** 13 arquivos, 82 testes, todos passando (2026-12-22).
+**Último resultado:** 13 arquivos, 92 testes, todos passando (2026-12-22).
 
 ## Testes automatizados
 
@@ -15,11 +15,11 @@
 | `tests/unit/opt-out.test.ts` | Segurança | Detecção de opt-out sem confundir recusa comercial | ✅ |
 | `tests/unit/phone.test.ts` | Unitário | Normalização E.164 BR e rejeição de inválidos | ✅ |
 | `tests/integration/leads.test.ts` | Integração | Deduplicação, consentimento, DNC definitivo, transições, score persistido | ✅ |
-| `tests/integration/conversations.test.ts` | Integração | Inbound sanitizado, dedupe, opt-out automático, bloqueio de envio, outbox, handoff e retorno ao Codex | ✅ |
-| `tests/integration/tasks.test.ts` | Integração | Dedupe, claim atômico, retry/backoff, dead letter, dueAt | ✅ |
-| `tests/integration/payments.test.ts` | Integração | Condições/PIX, instruções idempotentes, pagamento informado → handoff, sem confirmação automática, confirmação/rejeição administrativa, entrada+saldo, bloqueio sem aprovação, listagem de pendências | ✅ |
+| `tests/integration/conversations.test.ts` | Integração | Inbound sanitizado, dedupe, opt-out automático, bloqueio de envio, outbox, handoff e retorno ao Codex, paginação de não lidas, cancelamento de envios pendentes | ✅ |
+| `tests/integration/tasks.test.ts` | Integração | Dedupe, claim atômico, retry/backoff, dead letter, dueAt, lease, heartbeat, recuperação de tarefas abandonadas | ✅ |
+| `tests/integration/payments.test.ts` | Integração | Condições/PIX, instruções idempotentes, pagamento informado → handoff, sem confirmação automática, confirmação/rejeição administrativa autorizada, entrada+saldo, bloqueio sem aprovação, domínio/HTTPS na publicação e entrega | ✅ |
 | `tests/integration/mcp.test.ts` | Integração | Ferramentas expostas, ausência de ferramentas de confirmação/admin, chamadas reais em memória, erro estruturado | ✅ |
-| `tests/integration/api.test.ts` | Integração | Health, token, pausa/retomada, configuração PIX, confirmação manual via endpoint admin, assumir/devolver atendimento, 503 sem token | ✅ |
+| `tests/integration/api.test.ts` | Integração | Health, autenticação operacional x administrativa, pausa/retomada, configuração PIX, confirmação manual via endpoint admin, assumir/devolver atendimento, 503 sem token | ✅ |
 
 ## Segurança coberta por teste
 
@@ -27,8 +27,11 @@
 - Opt-out pausa conversa e marca `do_not_contact`.
 - Envio bloqueado sem autorização, com DNC, conversa pausada ou em atendimento humano.
 - Pagamento informado **não** é confirmado; só a ação administrativa confirma.
+- Ação administrativa exige autorização humana criada pela API; objeto forjado é recusado.
 - Ações administrativas e de confirmação não aparecem entre as ferramentas MCP.
-- API interna exige token.
+- API interna separa token operacional de administrativo.
+- Tarefas abandonadas são recuperadas por lease; heartbeats renovam a reserva.
+- Envios pendentes são invalidados após handoff, pausa, opt-out ou DNC.
 - Preços divergentes na configuração impedem o sistema de iniciar.
 
 ## Homologações reais pendentes (NÃO declaradas como feitas)
