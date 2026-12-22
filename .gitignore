@@ -30,6 +30,7 @@ screenshots/
 sites-out/
 .netlify/
 deployments/
+site-factory/public/media/
 
 # Test artifacts
 test-results/

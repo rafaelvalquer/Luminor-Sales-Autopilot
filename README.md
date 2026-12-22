@@ -28,17 +28,20 @@ npm run typecheck
 npm test
 npm run mcp                  # servidor MCP via stdio para o Codex
 npm run api                  # API local em 127.0.0.1:4780
+cd site-factory; npm install  # dependências da fábrica de sites (uma vez)
 ```
 
 Instalação automatizada: `powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1`.
 
 ## Estado atual
 
-Fases **P0–P3 concluídas**, **P4 base**, **P5 (WhatsApp, núcleo)**, **P6 (prospecção real)** e o
-núcleo financeiro **PIX manual** implementados. Código real e testado: domínio comercial,
-persistência SQLite, fila de tarefas com lease, 42 ferramentas MCP, gateway WhatsApp com outbox,
-prospecção em fontes autorizadas e API operacional/administrativa.
-Ainda pendentes: dashboard React, Site Factory, adaptador Netlify e registro real de domínios.
+Fases **P0–P3 concluídas**, **P4 base**, **P5 (WhatsApp, núcleo)**, **P6 (prospecção real)**,
+**P7/P15 (Brand Intelligence + Site Factory, núcleo)** e o núcleo financeiro **PIX manual** implementados.
+Código real e testado: domínio comercial, persistência SQLite, fila de tarefas com lease,
+53 ferramentas MCP, gateway WhatsApp com outbox, prospecção em fontes autorizadas, geração de
+sites Astro com build real e API operacional/administrativa.
+Ainda pendentes: biblioteca visual completa (50+ componentes), dashboard React, integração Netlify e
+registro real de domínios.
 
 Detalhes e bloqueios externos em `PROJECT_STATUS.md` e `MASTER_DEVELOPMENT_PLAN.md`.
 

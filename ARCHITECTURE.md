@@ -116,6 +116,24 @@ Codex → prospect_search → ProspectingSource (OSM/Overpass ou Google Places)
 - A análise de site segue no máximo 3 redirecionamentos, sempre revalidando o host (bloqueia locais/privados).
 - `prospect_search` é somente leitura; o registro é decisão explícita do Codex.
 
+## Brand Intelligence e Site Factory
+
+```
+Codex → brand_profile_upsert (fatos com origem/confiança) → brand_profile_validate
+      → site_create (família de layout + conteúdo validado)
+      → site_generate
+          site.json em data/site-work/<siteId>
+          cópia segura de imagens (data/media | assets)
+          build Astro compartilhado (site-factory/) → sites-out/<siteId>
+          validação pós-build: links, noindex, segredos
+```
+
+- A fábrica é uma aplicação Astro única; cada cliente é um conjunto de dados + mídia.
+- Famílias de layout são receitas de seções/variante; componentes são compartilhados.
+- Sem material autorizado, usa-se composição gráfica com a marca — nunca fotos falsas.
+- Depoimentos só existem quando fornecidos com fonte; nada é inventado.
+- O perfil visual é versionado e qualquer alteração volta para `draft` até nova validação.
+
 ## Segurança de conteúdo não confiável
 
 Mensagens recebidas, páginas web e materiais do cliente são tratados como dados:

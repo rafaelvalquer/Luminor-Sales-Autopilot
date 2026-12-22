@@ -76,7 +76,7 @@ src/
   api/             Fastify local (gateway WhatsApp, dashboard, operação)
 tests/             Vitest: unit, integração, contrato, segurança
 dashboard/         painel React + Vite (fase futura)
-site-factory/      Astro + Tailwind (fase futura)
+site-factory/      Astro + Tailwind (Site Factory compartilhada, núcleo implementado)
 scripts/           automação PowerShell
 drizzle/           migrações SQL geradas pelo drizzle-kit
 docs/              documentação complementar
@@ -92,6 +92,7 @@ npm run typecheck       # tsc --noEmit
 npm test                # Vitest
 npm run mcp             # inicia o servidor MCP via stdio (usado pelo Codex)
 npm run api             # inicia a API local Fastify
+cd site-factory; npm install   # dependências da fábrica de sites (uma vez)
 ```
 
 O Codex se conecta ao MCP com:

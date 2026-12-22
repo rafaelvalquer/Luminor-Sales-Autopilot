@@ -1,0 +1,29 @@
+---
+import SectionHeading from "./SectionHeading.astro";
+import type { SiteData } from "../lib/site";
+
+interface Props {
+  site: SiteData;
+}
+
+const { site } = Astro.props;
+const hours = site.content.hours.length > 0 ? site.content.hours : site.brand.openingHours;
+---
+
+{
+  hours.length > 0 && (
+    <section class="section">
+      <div class="wrap grid gap-10 md:grid-cols-2">
+        <SectionHeading eyebrow="Horários" title="Quando estamos abertos" description="Atendimento presencial e por WhatsApp." />
+        <dl class="divide-y divide-black/10 rounded-2xl border border-black/10 bg-[var(--brand-bg)] px-5">
+          {hours.map((item) => (
+            <div class="flex items-center justify-between gap-4 py-3 text-sm">
+              <dt class="font-medium">{item.label}</dt>
+              <dd class="opacity-75">{item.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </section>
+  )
+}

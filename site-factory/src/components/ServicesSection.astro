@@ -1,0 +1,37 @@
+---
+import SectionHeading from "./SectionHeading.astro";
+import type { SiteData } from "../lib/site";
+
+interface Props {
+  site: SiteData;
+}
+
+const { site } = Astro.props;
+const radius =
+  site.layout.cardStyle === "square" ? "rounded-none" : site.layout.cardStyle === "soft" ? "rounded-3xl" : "rounded-2xl";
+---
+
+{
+  site.content.services.length > 0 && (
+    <section id="servicos" class="section bg-black/[0.03]">
+      <div class="wrap">
+        <SectionHeading
+          eyebrow="Serviços"
+          title="O que fazemos"
+          description="Soluções pensadas para o seu dia a dia, com atendimento próximo e qualidade em cada detalhe."
+        />
+        <div class="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {site.content.services.map((service) => (
+            <article class:list={["card-shadow border border-black/5 bg-[var(--brand-bg)] p-6", radius]}>
+              <h3 class="text-xl font-semibold">{service.name}</h3>
+              {service.description && <p class="mt-2 text-sm leading-relaxed opacity-75">{service.description}</p>}
+              {service.priceLabel && (
+                <p class="mt-4 text-sm font-semibold text-[var(--brand-primary)]">{service.priceLabel}</p>
+              )}
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+}

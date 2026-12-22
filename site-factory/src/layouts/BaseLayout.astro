@@ -1,0 +1,46 @@
+---
+import "../styles/global.css";
+import type { SiteData } from "../lib/site";
+
+interface Props {
+  site: SiteData;
+}
+
+const { site } = Astro.props;
+const { brand, content } = site;
+
+const cssVars: Record<string, string> = {
+  "--brand-primary": brand.colors.primary,
+  "--brand-secondary": brand.colors.secondary,
+  "--brand-accent": brand.colors.accent ?? brand.colors.primary,
+  "--brand-bg": brand.colors.background,
+  "--brand-text": brand.colors.text,
+  "--font-heading": `"${brand.typography.heading}", Georgia, "Times New Roman", serif`,
+  "--font-body": `"${brand.typography.body}", system-ui, -apple-system, "Segoe UI", sans-serif`,
+};
+const style = Object.entries(cssVars)
+  .map(([key, value]) => `${key}: ${value}`)
+  .join("; ");
+---
+
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{content.seo.title}</title>
+    <meta name="description" content={content.seo.description} />
+    {content.seo.keywords.length > 0 && <meta name="keywords" content={content.seo.keywords.join(", ")} />}
+    <meta name="robots" content={site.demo ? "noindex, nofollow" : "index, follow"} />
+    <meta property="og:title" content={content.seo.title} />
+    <meta property="og:description" content={content.seo.description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta name="theme-color" content={brand.colors.primary} />
+    <meta name="generator" content="Luminor Site Factory" />
+    {site.media.logo && <link rel="icon" href={site.media.logo} />}
+  </head>
+  <body style={style}>
+    <slot />
+  </body>
+</html>

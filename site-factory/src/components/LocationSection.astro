@@ -1,0 +1,42 @@
+---
+import SectionHeading from "./SectionHeading.astro";
+import type { SiteData } from "../lib/site";
+
+interface Props {
+  site: SiteData;
+}
+
+const { site } = Astro.props;
+const location = site.content.location;
+const address = location?.addressLine ?? site.brand.address?.value;
+---
+
+{
+  (address || location?.mapsUrl) && (
+    <section id="localizacao" class="section bg-black/[0.03]">
+      <div class="wrap grid items-center gap-8 md:grid-cols-2">
+        <div>
+          <SectionHeading eyebrow="Localização" title="Venha nos visitar" />
+          {address && <p class="mt-4 text-base opacity-80">{address}</p>}
+          {location?.city && <p class="text-base opacity-80">{location.city}</p>}
+          {location?.mapsUrl && (
+            <a
+              href={location.mapsUrl}
+              target="_blank"
+              rel="noopener"
+              class="mt-6 inline-flex rounded-full bg-[var(--brand-primary)] px-5 py-2.5 text-sm font-semibold text-white"
+            >
+              Abrir no mapa
+            </a>
+          )}
+        </div>
+        <div class="grid min-h-56 place-items-center rounded-3xl bg-[var(--brand-primary)]/10 p-8">
+          <div class="text-center">
+            <p class="font-heading text-2xl font-semibold">{site.brand.companyName.value}</p>
+            <p class="mt-2 text-sm opacity-70">{location?.city ?? site.brand.address?.value ?? "Atendimento local"}</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}

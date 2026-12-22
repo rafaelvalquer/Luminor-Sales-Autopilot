@@ -1,0 +1,29 @@
+---
+import SectionHeading from "./SectionHeading.astro";
+import type { SiteData } from "../lib/site";
+
+interface Props {
+  site: SiteData;
+}
+
+const { site } = Astro.props;
+const about = site.content.about;
+---
+
+{
+  about && (
+    <section id="sobre" class="section">
+      <div class="wrap grid items-start gap-10 md:grid-cols-[1fr_1.2fr]">
+        <SectionHeading eyebrow="Sobre" title={about.title} />
+        <div class="prose-brand space-y-4 text-base opacity-85">
+          {about.paragraphs.map((paragraph) => <p>{paragraph}</p>)}
+          {site.brand.positioning && (
+            <p class="border-l-4 border-[var(--brand-primary)] pl-4 font-medium italic">
+              {site.brand.positioning.value}
+            </p>
+          )}
+        </div>
+      </div>
+    </section>
+  )
+}

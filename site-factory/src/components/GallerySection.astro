@@ -1,0 +1,35 @@
+---
+import SectionHeading from "./SectionHeading.astro";
+import type { SiteData } from "../lib/site";
+
+interface Props {
+  site: SiteData;
+}
+
+const { site } = Astro.props;
+const images = site.media.gallery;
+const radius =
+  site.layout.cardStyle === "square" ? "rounded-none" : site.layout.cardStyle === "soft" ? "rounded-3xl" : "rounded-2xl";
+---
+
+{
+  images.length > 0 && (
+    <section id="galeria" class="section">
+      <div class="wrap">
+        <SectionHeading eyebrow="Galeria" title="Um pouco do nosso trabalho" align="center" />
+        <div class="mt-10 grid grid-cols-2 gap-4 md:grid-cols-3">
+          {images.map((image, index) => (
+            <figure class:list={["overflow-hidden", radius, index % 5 === 0 ? "col-span-2 row-span-2" : ""]}>
+              <img
+                src={image.src}
+                alt={image.alt}
+                loading="lazy"
+                class="h-full min-h-40 w-full object-cover transition duration-500 hover:scale-105"
+              />
+            </figure>
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+}

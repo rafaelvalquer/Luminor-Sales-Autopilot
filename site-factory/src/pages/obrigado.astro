@@ -1,0 +1,21 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { loadSite } from "../lib/site";
+
+const site = loadSite();
+---
+
+<BaseLayout site={site}>
+  <main class="grid min-h-[70vh] place-items-center">
+    <div class="wrap max-w-xl text-center">
+      <h1 class="text-4xl font-bold">Mensagem enviada!</h1>
+      <p class="mt-4 opacity-75">Obrigado pelo contato. Vamos responder o mais breve possível.</p>
+      <a
+        href="/"
+        class="mt-8 inline-flex rounded-full bg-[var(--brand-primary)] px-6 py-3 font-semibold text-white"
+      >
+        Voltar ao site
+      </a>
+    </div>
+  </main>
+</BaseLayout>

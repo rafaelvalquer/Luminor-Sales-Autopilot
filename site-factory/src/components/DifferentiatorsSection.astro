@@ -1,0 +1,31 @@
+---
+import SectionHeading from "./SectionHeading.astro";
+import type { SiteData } from "../lib/site";
+
+interface Props {
+  site: SiteData;
+}
+
+const { site } = Astro.props;
+const items = site.content.differentiators;
+---
+
+{
+  items.length > 0 && (
+    <section class="section bg-[var(--brand-primary)] text-white">
+      <div class="wrap">
+        <SectionHeading eyebrow="Diferenciais" title="Por que escolher a gente" />
+        <ul class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {items.map((item) => (
+            <li class="flex items-start gap-3 rounded-2xl bg-white/10 p-5">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="mt-0.5 shrink-0">
+                <path d="M20 6 9 17l-5-5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <span class="text-sm leading-relaxed">{item}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  )
+}

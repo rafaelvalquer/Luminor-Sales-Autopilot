@@ -105,6 +105,24 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:4780/internal/automation/pa
 - Saldo: `POST /internal/admin/deals/:dealId/balance-payment`.
 - Transferências pendentes: `GET /internal/admin/handoffs`.
 
+## Site Factory
+
+Pré-requisito (uma vez):
+
+```powershell
+cd site-factory
+npm install
+cd ..
+```
+
+- O perfil visual do lead precisa existir e estar **validado** (`brand_profile_validate`).
+- `site_create` grava o projeto; `site_generate` executa o build Astro real.
+- Dados de cada build: `data/site-work/<siteId>/site.json`.
+- Saída: `sites-out/<siteId>` (HTML/CSS estático, `noindex` obrigatório em demonstrações).
+- Imagens só podem vir de `data/media` ou `assets/`; são copiadas para `site-factory/public/media/<siteId>`.
+- A validação pós-build reprova links internos quebrados, ausência de `noindex` e vazamento de segredos.
+- O build é serializado; sites de clientes diferentes não são publicados no mesmo endereço.
+
 ## Prospecção de leads
 
 - Fontes autorizadas: OpenStreetMap/Overpass (padrão, sem chave) e Google Places (com `GOOGLE_PLACES_API_KEY`).

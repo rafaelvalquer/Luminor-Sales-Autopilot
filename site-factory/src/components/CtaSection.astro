@@ -1,0 +1,30 @@
+---
+import { whatsappHref, type SiteData } from "../lib/site";
+
+interface Props {
+  site: SiteData;
+}
+
+const { site } = Astro.props;
+const href = whatsappHref(site, `Olá! Quero saber mais sobre os serviços da ${site.brand.companyName.value}.`);
+---
+
+<section class="section">
+  <div class="wrap overflow-hidden rounded-[2rem] bg-[var(--brand-primary)] px-6 py-14 text-center text-white md:px-16">
+    <p class="eyebrow opacity-70">Fale com a gente</p>
+    <h2 class="mx-auto mt-3 max-w-2xl text-3xl font-bold md:text-4xl">
+      Pronto para dar o próximo passo?
+    </h2>
+    <p class="mx-auto mt-4 max-w-xl text-base opacity-80">
+      Chame no WhatsApp e receba um atendimento direto, sem formulário complicado.
+    </p>
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener"
+      class="mt-8 inline-flex rounded-full bg-white px-6 py-3 font-semibold text-[var(--brand-primary)]"
+    >
+      Conversar no WhatsApp
+    </a>
+  </div>
+</section>

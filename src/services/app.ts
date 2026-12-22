@@ -1,5 +1,7 @@
 import { systemClock, type Clock } from "../core/clock.js";
+import { resolve } from "node:path";
 import type { Db } from "../db/client.js";
+import { createBrandIntelligenceService } from "./brand-intelligence.js";
 import { createCampaignService } from "./campaigns.js";
 import { createContext } from "./context.js";
 import { createConversationService } from "./conversations.js";
@@ -10,6 +12,7 @@ import { createLeadService } from "./leads.js";
 import { createPaymentService } from "./payments.js";
 import { createProspectingService } from "./prospecting.js";
 import { createSettingsService, type PixKeyType } from "./settings.js";
+import { createSiteFactoryService, type BuildCommandRunner, type SiteFactoryConfig } from "./site-factory.js";
 import { createTaskService } from "./tasks.js";
 import { createOverpassProspectingSource } from "../integrations/prospecting/overpass-source.js";
 import { createWebsiteAnalyzer } from "../integrations/prospecting/website-analyzer.js";
@@ -23,6 +26,7 @@ export interface CreateServicesOptions {
   pixKey?: string;
   prospectingSources?: ProspectingSource[];
   websiteFetch?: typeof fetch;
+  siteFactory?: { config?: Partial<SiteFactoryConfig>; runner?: BuildCommandRunner };
 }
 
 /**
@@ -40,6 +44,19 @@ export function createServices(options: CreateServicesOptions) {
   });
   const handoffs = createHandoffService(ctx, { conversations });
   const leads = createLeadService(ctx, { conversations });
+  const brand = createBrandIntelligenceService(ctx);
+  const siteFactoryConfig: SiteFactoryConfig = {
+    factoryDir: resolve("site-factory"),
+    workDir: resolve("data/site-work"),
+    outputDir: resolve("sites-out"),
+    assetRoots: [resolve("data/media"), resolve("assets")],
+    ...options.siteFactory?.config,
+  };
+  const siteFactory = createSiteFactoryService(ctx, {
+    brand,
+    config: siteFactoryConfig,
+    ...(options.siteFactory?.runner ? { runner: options.siteFactory.runner } : {}),
+  });
   const prospecting = createProspectingService(ctx, {
     leads,
     sources: options.prospectingSources ?? [createOverpassProspectingSource()],
@@ -56,6 +73,8 @@ export function createServices(options: CreateServicesOptions) {
     payments: createPaymentService(ctx, { tasks, handoffs, settings }),
     domains: createDomainService(ctx),
     prospecting,
+    brand,
+    siteFactory,
     settings,
   };
 }

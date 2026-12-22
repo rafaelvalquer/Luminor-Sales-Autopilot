@@ -1,10 +1,12 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { Services } from "../services/app.js";
+import { registerBrandTools } from "./tools/brand.js";
 import { registerCampaignTools } from "./tools/campaigns.js";
 import { registerConversationTools } from "./tools/conversations.js";
 import { registerLeadTools } from "./tools/leads.js";
 import { registerOpsTools } from "./tools/ops.js";
 import { registerProspectingTools } from "./tools/prospecting.js";
+import { registerSiteFactoryTools } from "./tools/site-factory.js";
 import { registerSystemTools } from "./tools/system.js";
 
 export interface McpServerDeps {
@@ -25,6 +27,8 @@ export function createMcpServer(deps: McpServerDeps): McpServer {
   registerCampaignTools(server, deps.services);
   registerLeadTools(server, deps.services);
   registerProspectingTools(server, deps.services);
+  registerBrandTools(server, deps.services);
+  registerSiteFactoryTools(server, deps.services);
   registerConversationTools(server, deps.services);
   registerOpsTools(server, deps.services);
   return server;

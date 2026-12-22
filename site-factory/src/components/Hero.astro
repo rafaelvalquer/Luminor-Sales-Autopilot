@@ -1,0 +1,72 @@
+---
+import { monogram, whatsappHref, type SiteData } from "../lib/site";
+
+interface Props {
+  site: SiteData;
+}
+
+const { site } = Astro.props;
+const { hero } = site.content;
+const variant = site.layout.heroVariant;
+const image = site.media.gallery[0];
+const cta = whatsappHref(site, `Olá! Vi o site da ${site.brand.companyName.value} e quero saber mais.`);
+const ctaClass =
+  variant === "overlay"
+    ? "bg-white text-[var(--brand-primary)] hover:bg-white/90"
+    : "bg-[var(--brand-primary)] text-white hover:opacity-90";
+const containerClass =
+  variant === "compact" ? "py-16" : variant === "overlay" ? "py-24 md:py-32" : "py-20 md:py-28";
+const layoutClass =
+  variant === "split"
+    ? "grid items-center gap-12 md:grid-cols-2"
+    : variant === "centered"
+      ? "mx-auto max-w-3xl text-center"
+      : "max-w-3xl";
+---
+
+<section
+  id="topo"
+  class:list={[
+    "relative overflow-hidden",
+    variant === "overlay" ? "bg-[var(--brand-primary)] text-white" : "bg-[var(--brand-bg)]",
+  ]}
+>
+  {variant === "overlay" && image && <img src={image.src} alt="" class="absolute inset-0 h-full w-full object-cover opacity-30" />}
+  {variant === "overlay" && <div class="absolute inset-0 bg-[var(--brand-primary)]/70" />}
+
+  <div class:list={["wrap relative", containerClass]}>
+    <div class={layoutClass}>
+      <div>
+        {hero.eyebrow && <p class="eyebrow mb-4 opacity-70">{hero.eyebrow}</p>}
+        <h1 class="text-4xl font-bold md:text-6xl">{hero.title}</h1>
+        {hero.subtitle && <p class="mt-5 max-w-xl text-lg leading-relaxed opacity-80">{hero.subtitle}</p>}
+        <div class:list={["mt-8 flex flex-wrap gap-3", variant === "centered" && "justify-center"]}>
+          <a href={cta} target="_blank" rel="noopener" class:list={["rounded-full px-6 py-3 font-semibold transition", ctaClass]}>
+            {hero.ctaLabel}
+          </a>
+          {
+            site.content.services.length > 0 && (
+              <a href="#servicos" class="rounded-full border border-current/20 px-6 py-3 font-semibold">
+                Ver serviços
+              </a>
+            )
+          }
+        </div>
+      </div>
+
+      {
+        variant === "split" && (
+          <div class="relative aspect-[4/3] overflow-hidden rounded-[2rem] card-shadow">
+            {image ? (
+              <img src={image.src} alt={image.alt} class="h-full w-full object-cover" />
+            ) : (
+              <div class="grain grid h-full place-items-center bg-[var(--brand-primary)] text-white">
+                <span class="font-heading text-7xl font-bold">{monogram(site.brand.companyName.value)}</span>
+              </div>
+            )}
+          </div>
+        )
+      }
+    </div>
+  </div>
+</section>

@@ -163,7 +163,12 @@ export const sites = sqliteTable(
     name: text("name").notNull(),
     templateFamily: text("template_family"),
     brandProfileJson: text("brand_profile_json").notNull().default("{}"),
+    contentJson: text("content_json").notNull().default("{}"),
+    version: integer("version").notNull().default(1),
+    outputPath: text("output_path"),
     buildStatus: text("build_status").notNull().default("pending"),
+    lastBuildAt: integer("last_build_at"),
+    lastBuildError: text("last_build_error"),
     deployStatus: text("deploy_status").notNull().default("none"),
     netlifySiteId: text("netlify_site_id"),
     previewUrl: text("preview_url"),
@@ -172,6 +177,22 @@ export const sites = sqliteTable(
     ...timestamps(),
   },
   (t) => [index("sites_lead_idx").on(t.leadId)],
+);
+
+/** Perfil de identidade visual por lead, com versionamento e status de validação. */
+export const brandProfiles = sqliteTable(
+  "brand_profiles",
+  {
+    id: text("id").primaryKey(),
+    leadId: text("lead_id")
+      .notNull()
+      .references(() => leads.id),
+    version: integer("version").notNull().default(1),
+    status: text("status").notNull().default("draft"),
+    profileJson: text("profile_json").notNull(),
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex("brand_profiles_lead_uq").on(t.leadId)],
 );
 
 export const payments = sqliteTable(

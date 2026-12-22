@@ -1,6 +1,7 @@
 import { createServices, type Services } from "../../src/services/app.js";
 import type { DatabaseHandle } from "../../src/db/client.js";
 import type { ProspectingSource } from "../../src/integrations/prospecting/source.js";
+import type { BuildCommandRunner, SiteFactoryConfig } from "../../src/services/site-factory.js";
 import { createTestDatabase } from "./test-db.js";
 
 export interface TestServices {
@@ -13,6 +14,7 @@ export interface TestServicesOptions {
   pixKey?: string;
   prospectingSources?: ProspectingSource[];
   websiteFetch?: typeof fetch;
+  siteFactory?: { config?: Partial<SiteFactoryConfig>; runner?: BuildCommandRunner };
 }
 
 export function createTestServices(overrides: TestServicesOptions = {}): TestServices {
@@ -23,6 +25,7 @@ export function createTestServices(overrides: TestServicesOptions = {}): TestSer
     pixKey: overrides.pixKey ?? "+5511999999999",
     ...(overrides.prospectingSources ? { prospectingSources: overrides.prospectingSources } : {}),
     ...(overrides.websiteFetch ? { websiteFetch: overrides.websiteFetch } : {}),
+    ...(overrides.siteFactory ? { siteFactory: overrides.siteFactory } : {}),
   });
   return { services, handle, close: () => handle.close() };
 }

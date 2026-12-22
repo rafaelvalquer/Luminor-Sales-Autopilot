@@ -1,0 +1,48 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import Header from "../components/Header.astro";
+import Hero from "../components/Hero.astro";
+import ServicesSection from "../components/ServicesSection.astro";
+import AboutSection from "../components/AboutSection.astro";
+import DifferentiatorsSection from "../components/DifferentiatorsSection.astro";
+import GallerySection from "../components/GallerySection.astro";
+import TestimonialsSection from "../components/TestimonialsSection.astro";
+import HoursSection from "../components/HoursSection.astro";
+import LocationSection from "../components/LocationSection.astro";
+import CtaSection from "../components/CtaSection.astro";
+import ContactSection from "../components/ContactSection.astro";
+import Footer from "../components/Footer.astro";
+import WhatsAppButton from "../components/WhatsAppButton.astro";
+import { loadSite } from "../lib/site";
+
+const site = loadSite();
+
+const sectionComponents = {
+  hero: Hero,
+  services: ServicesSection,
+  about: AboutSection,
+  differentiators: DifferentiatorsSection,
+  gallery: GallerySection,
+  testimonials: TestimonialsSection,
+  hours: HoursSection,
+  location: LocationSection,
+  cta: CtaSection,
+  contact: ContactSection,
+} as const;
+
+type SectionComponent = (typeof sectionComponents)[keyof typeof sectionComponents];
+
+const sections: SectionComponent[] = site.layout.sections.flatMap((name) => {
+  const component = sectionComponents[name as keyof typeof sectionComponents];
+  return component ? [component] : [];
+});
+---
+
+<BaseLayout site={site}>
+  <Header site={site} />
+  <main>
+    {sections.map((Component) => <Component site={site} />)}
+  </main>
+  <Footer site={site} />
+  <WhatsAppButton site={site} />
+</BaseLayout>

@@ -10,6 +10,18 @@ CREATE TABLE `audit_log` (
 --> statement-breakpoint
 CREATE INDEX `audit_entity_idx` ON `audit_log` (`entity_type`,`entity_id`);--> statement-breakpoint
 CREATE INDEX `audit_created_idx` ON `audit_log` (`created_at`);--> statement-breakpoint
+CREATE TABLE `brand_profiles` (
+	`id` text PRIMARY KEY NOT NULL,
+	`lead_id` text NOT NULL,
+	`version` integer DEFAULT 1 NOT NULL,
+	`status` text DEFAULT 'draft' NOT NULL,
+	`profile_json` text NOT NULL,
+	`created_at` integer NOT NULL,
+	`updated_at` integer NOT NULL,
+	FOREIGN KEY (`lead_id`) REFERENCES `leads`(`id`) ON UPDATE no action ON DELETE no action
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `brand_profiles_lead_uq` ON `brand_profiles` (`lead_id`);--> statement-breakpoint
 CREATE TABLE `campaigns` (
 	`id` text PRIMARY KEY NOT NULL,
 	`name` text NOT NULL,
@@ -236,7 +248,12 @@ CREATE TABLE `sites` (
 	`name` text NOT NULL,
 	`template_family` text,
 	`brand_profile_json` text DEFAULT '{}' NOT NULL,
+	`content_json` text DEFAULT '{}' NOT NULL,
+	`version` integer DEFAULT 1 NOT NULL,
+	`output_path` text,
 	`build_status` text DEFAULT 'pending' NOT NULL,
+	`last_build_at` integer,
+	`last_build_error` text,
 	`deploy_status` text DEFAULT 'none' NOT NULL,
 	`netlify_site_id` text,
 	`preview_url` text,

@@ -1,7 +1,7 @@
 # TEST_MATRIX.md
 
 **Execução:** `npm test` (Vitest) e `npm run typecheck`.
-**Último resultado:** 17 arquivos, 122 testes, todos passando (2026-12-22).
+**Último resultado:** 20 arquivos, 136 testes, todos passando (2026-12-22).
 
 ## Testes automatizados
 
@@ -24,6 +24,9 @@
 | `tests/unit/prospecting-sources.test.ts` | Unitário | Mapeamento de segmentos OSM, consulta Overpass, parsing/dedupe, Google Places (corpo, parsing, chave, headers) | ✅ |
 | `tests/unit/website-analyzer.test.ts` | Segurança/Unitário | Bloqueio SSRF, site moderno/antigo, redirect privado, falha de rede, limite de HTML | ✅ |
 | `tests/integration/prospecting.test.ts` | Integração | Busca com fonte fake, análise de presença, score, duplicidade, registro em lote/dedupe, fonte desconhecida | ✅ |
+| `tests/integration/brand-intelligence.test.ts` | Integração | Perfil versionado, validação, contraste, avisos de confiança/fotos, lead inexistente | ✅ |
+| `tests/integration/site-factory.test.ts` | Integração | Perfil validado obrigatório, dados de build, cópia segura de assets, versionamento de conteúdo, falha de build, reprovação de qualidade (runner fake) | ✅ |
+| `tests/integration/site-factory-real-build.test.ts` | E2E local | Build Astro + Tailwind real do site gerado, saída com `index.html` e página de agradecimento (executa quando a fábrica está instalada) | ✅ |
 
 ## Segurança coberta por teste
 

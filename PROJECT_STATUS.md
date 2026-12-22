@@ -1,8 +1,8 @@
 # PROJECT_STATUS.md
 
 **Última atualização:** 2026-12-22 (revisão de escopo: PIX manual, sem gateway externo)
-**Fase atual:** P0–P3 concluídas; P4 parcial; P5 (núcleo) e P6 concluídas; núcleo de P9 implementado.
-**Qualidade:** `npm run typecheck` limpo; `npm test` com 17 arquivos e 122 testes passando.
+**Fase atual:** P0–P3 concluídas; P4 parcial; P5 (núcleo) e P6 concluídas; núcleo de P9 implementado; P7/P15 em progresso (Brand Intelligence e Site Factory funcionais).
+**Qualidade:** `npm run typecheck` limpo; `npm test` com 20 arquivos e 136 testes passando.
 
 ## Entregue
 
@@ -61,13 +61,22 @@
 - Lead Score e deduplicação integrados; registro em lote de até 30 candidatos, sem consentimento automático de contato.
 - Testes com HTTP injetado (sem rede) cobrindo consulta, parsing, análise e registro.
 
+### P7/P15 - Brand Intelligence e Site Factory (núcleo funcional)
+- Brand profile versionado por lead, com schema Zod, origem/evidência/confiança por fato, validação de contraste e liberação explícita (`brand_profile_*` no MCP).
+- Aplicação Astro compartilhada (`site-factory/`) com Tailwind, layout por família, 10 famílias de seção/estilo, componentes de hero, serviços, sobre, diferenciais, galeria, depoimentos reais, horários, localização, CTA, contato (form Netlify) e rodapé.
+- Geração por cliente: validação de conteúdo, cópia segura de imagens (raízes permitidas), `site.json`, build Astro real, validação pós-build (links internos, noindex obrigatório, varredura de segredos).
+- Toda demonstração é `noindex` e identificada como proposta não oficial; sem fotos/depoimentos inventados.
+- Ferramentas MCP: `site_create`, `site_update_content`, `site_generate`, `site_get`, `site_list`, `layout_families_list`.
+- Teste automatizado executa um build Astro real quando as dependências da fábrica estão instaladas.
+
 ## Próximos passos
 
-1. **P7 - Site Factory**: Astro + Tailwind, Brand Intelligence, 10 famílias de layout, 50+ componentes, build e testes de responsividade.
-2. **P8 - Netlify**: deploy preview/staging/produção, rollback, domínio, HTTPS.
+1. **P15 - Biblioteca visual**: ampliar de 10 famílias/12 componentes para 50+ componentes e variações, com testes de responsividade.
+2. **P8 - Netlify**: deploy preview/staging/produção, rollback, domínio, HTTPS, controle de consumo.
 3. **P10 - Domínios**: integração real de registrador e renovação.
-4. **P12 - Dashboard React**: telas de confirmação manual, transferências, CRM, WhatsApp, prospecção e configurações.
-5. **P16-P19**: E2E, instalador, homologação assistida.
+4. **P12 - Dashboard React**: confirmação manual, transferências, CRM, WhatsApp, sites, prospecção e configurações.
+5. **Playbook operacional (P11/P18)**: executar o comando de campanha de 30 leads e o comando de retomada de mensagens ponta a ponta.
+6. **P16-P19**: E2E, instalador, homologação assistida.
 
 ## Bloqueios externos (registrados)
 
