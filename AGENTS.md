@@ -84,6 +84,22 @@ permissão do sistema, custo não autorizado ou confirmação financeira.
   `mailto:` e telefones anunciados), páginas de contato autorizadas e bases de contatos autorizados.
 - Registre a origem de cada telefone/e-mail obtido em `evidence.contactEnrichment`.
 - Nunca enumere números nem contorne restrições das plataformas.
+- A página de aquisição da Luminor (`/pedir-demonstracao` → `POST /public/demo-request`) é a fonte de
+  interessados com consentimento explícito: registra origem, data, finalidade e texto aceito.
+  Telefone comercial público NÃO é consentimento para mensagem promocional.
+
+## Design premium e qualidade visual
+
+- Antes de criar o site: `design_brief_get(segmento)` e as pistas de identidade do site atual
+  (cores, fontes, logo, canais) via `prospect_analyze_website`.
+- Identidade sugerida deve ser declarada como sugestão; nunca como identidade oficial.
+- Não crie sites trocando apenas nome/cor/telefone: componha seções, tipografia, imagens e hierarquia
+  próprias para o negócio.
+- Fluxo de qualidade: build real → screenshots desktop/mobile → inspeção visual pelo Codex →
+  notas 0–10 por critério → corrigir → novas screenshots → Playwright → Lighthouse → aprovar.
+- Lighthouse 100 não aprova um site feio. Se a inspeção visual não estiver disponível, registre a
+  limitação; não invente aprovação estética.
+- Customizações ficam isoladas por cliente; não quebre sites já gerados.
 
 ## Fluxo financeiro obrigatório
 

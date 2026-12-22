@@ -1,7 +1,7 @@
 # TEST_MATRIX.md
 
 **Execução:** `npm test` (Vitest) e `npm run typecheck`.
-**Último resultado:** 34 arquivos, 258 testes, todos passando (2026-12-22).
+**Último resultado:** 34 arquivos, 262 testes, todos passando (2026-12-22).
 
 ## Testes automatizados
 
@@ -19,7 +19,7 @@
 | `tests/integration/tasks.test.ts` | Integração | Dedupe, claim atômico, retry/backoff, dead letter, dueAt, lease, heartbeat, recuperação de abandonadas, propriedade por token, worker antigo, cancelamento concorrente | ✅ |
 | `tests/integration/payments.test.ts` | Integração | Condições/PIX, instruções idempotentes, pagamento informado → handoff, sem confirmação automática, confirmação/rejeição administrativa autorizada, entrada+saldo, bloqueio sem aprovação, domínio/HTTPS na publicação e entrega | ✅ |
 | `tests/integration/mcp.test.ts` | Integração | Ferramentas expostas, ausência de ferramentas de confirmação/admin, chamadas reais em memória, erro estruturado | ✅ |
-| `tests/integration/api.test.ts` | Integração | Health, autenticação operacional x administrativa, pausa/retomada, configuração PIX, confirmação manual via endpoint admin, assumir/devolver atendimento, 503 sem token | ✅ |
+| `tests/integration/api.test.ts` | Integração | Health, autenticação operacional x administrativa, pausa/retomada, configuração PIX, confirmação manual via endpoint admin, assumir/devolver atendimento, 503 sem token, conta conectada, aquisição pública com consentimento/honeypot | ✅ |
 | `tests/integration/whatsapp.test.ts` | Integração | Ingestão inbound, dedupe, grupo, mídia, worker de envio, revalidação, falha temporária/definitiva, resultado incerto com reconciliação, interrupção durante envio, pausa global (canal fake) | ✅ |
 | `tests/integration/privacy.test.ts` | Segurança | Contato desconhecido não vira lead autorizado; não classificadas/pessoais ocultas do Codex; classificação business libera; bloqueio administrativo; resposta automática negada | ✅ |
 | `tests/integration/campaign-runner.test.ts` | Integração | Playbook, início de campanha com meta de conversas, vínculo/dedupe de leads, checkpoint sem evidência recusado, salto de estágio recusado, WhatsApp validado + autorização com evidência real, evidência anterior à campanha recusada, fila exata/paginação, exclusão de atendimento humano, bloqueio/retomada, auditoria PIX, descarte, portão de site, caixa de retomada | ✅ |
@@ -32,13 +32,13 @@
 | `tests/unit/contact-extractor.test.ts` | Unitário | Extração de `wa.me`, `tel:`, `mailto:` e telefone anunciado; descarte de inválidos; busca de página de contato; bloqueio SSRF | ✅ |
 | `tests/unit/identity-disclosure.test.ts` | Unitário | Detecção de pergunta de identidade (Rafael/humano/bot), não confundir dúvida comercial, resposta honesta que nunca afirma ser o Rafael | ✅ |
 | `tests/unit/prospecting-sources.test.ts` | Unitário | Mapeamento de segmentos OSM, consulta Overpass, parsing/dedupe, fallback entre endpoints, Google Places (corpo, parsing, chave, headers) | ✅ |
-| `tests/unit/website-analyzer.test.ts` | Segurança/Unitário | Bloqueio SSRF, site moderno/antigo, redirect privado, falha de rede, limite de HTML | ✅ |
+| `tests/unit/website-analyzer.test.ts` | Segurança/Unitário | Bloqueio SSRF, site moderno/antigo, redirect privado, falha de rede, limite de HTML, pistas de identidade (cores/fontes/logo/canais) | ✅ |
 | `tests/integration/prospecting.test.ts` | Integração | Busca com fonte fake, análise de presença, score, duplicidade, registro em lote/dedupe, fonte desconhecida, enriquecimento de telefone/e-mail pelo site institucional | ✅ |
 | `tests/integration/brand-intelligence.test.ts` | Integração | Perfil versionado, validação, contraste, avisos de confiança/fotos, lead inexistente | ✅ |
 | `tests/integration/site-factory.test.ts` | Integração | Perfil validado obrigatório, portão comercial (WhatsApp viável + autorização), builds demo/staging/produção com marcador de ambiente, noindex x canonical, produção exige domínio, idempotência, imutabilidade, isolamento de mídia concorrente, falha de build e reprovação de qualidade | ✅ |
 | `tests/integration/site-factory-real-build.test.ts` | E2E local | Build Astro + Tailwind real do site gerado, saída com `index.html` e página de agradecimento (executa quando a fábrica está instalada) | ✅ |
 | `tests/unit/build-lock.test.ts` | Unitário | Exclusão mútua do lock entre builds, timeout e recuperação de lock órfão (stale) | ✅ |
-| `tests/unit/layout-families.test.ts` | Unitário | Dez famílias, seções válidas, 50+ variações visuais, sugestão por segmento e família inválida | ✅ |
+| `tests/unit/layout-families.test.ts` | Unitário | Dez famílias, seções válidas, 50+ variações visuais, sugestão por segmento, briefing de direção de arte por segmento e família inválida | ✅ |
 | `tests/unit/netlify-client.test.ts` | Contrato | Token obrigatório, criação de site, deploy por digest (manifesto/upload/polling), domínio, SSL, rollback, mapeamento de erros | ✅ |
 | `tests/integration/netlify-hosting.test.ts` | Integração | Publicação de demo idempotente, build obrigatório, gating de produção (pagamento + domínio + HTTPS), domínio registrado, rollback, validação SSL | ✅ |
 
@@ -78,6 +78,11 @@
 | `npm run site:references` | Build Astro real dos 10 sites de referência | 10/10 gerados (2026-12-22) |
 | `npm run site:screenshots` | Screenshots desktop/mobile + overflow 360/768/1440 via Playwright/Chrome | 10 sites, 0 overflow, 0 erros de console (2026-12-22) |
 | `npm run site:lighthouse` | Lighthouse (performance, acessibilidade, boas práticas, SEO) nos 10 sites | 10/10: performance 100, boas práticas 100, acessibilidade 96–100; SEO demo noindex (2026-12-22) |
+| `npm run site:references:premium` | Build Astro real de 5 referências premium | 5/5 gerados (2026-12-22) |
+| `npm run site:screenshots:premium` | Screenshots desktop/mobile + overflow 360/768/1440 + carregamento de imagens | 5 sites, 0 overflow, 0 erros de console, 0 imagens quebradas (2026-12-22) |
+| `npm run site:lighthouse:premium` | Lighthouse das 5 referências premium | Performance 99–100, acessibilidade 96, boas práticas 100; SEO 66 por noindex intencional (2026-12-22) |
+
+Revisão visual e notas por critério: `docs/reference-premium-review.md`.
 
 Esses comandos devem ser executados na homologação final; resultados ficam em `sites-out/reference/`.
 

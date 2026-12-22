@@ -80,7 +80,6 @@ O Codex usa as ferramentas MCP e os checkpoints persistentes. O painel é opcion
 11. Conduz negociações, envia PIX e transfere para o Rafael quando o pagamento for informado.
 
 ### Autorização operacional do Codex (uma vez)
-
 A autonomia operacional é persistente e separada da autorização do destinatário. Sem ela, o Codex
 não inicia abordagens. Com `x-admin-token` configurado:
 
@@ -96,6 +95,13 @@ registrada por lead (`lead_set_contact_authorization`) e nunca é inferida apena
 O dashboard (Campanhas) mostra meta, estabelecidas, restantes, aguardando, recusadas, inválidas,
 descartadas, limites, taxas e receita. Números encontrados, mensagens enviadas/entregues/lidas e
 respostas automáticas **não** contam como contato.
+
+### Página de aquisição de interessados
+
+Com a API rodando, abra `http://127.0.0.1:4780/pedir-demonstracao`. O formulário pede uma demonstração
+gratuita e registra consentimento explícito para contato pelo WhatsApp (origem, data, finalidade e
+texto aceito). É a forma correta de obter autorização do destinatário sem inferi-la de um telefone
+público. O endpoint é `POST /public/demo-request` (honeypot + limite por IP).
 
 ## 8. Regras que nunca mudam
 

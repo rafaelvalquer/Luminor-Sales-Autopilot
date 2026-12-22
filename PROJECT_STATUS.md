@@ -2,7 +2,7 @@
 
 **Última atualização:** 2026-12-22 (prospecção ativa, funil de contatos reais e meta de conversas)
 **Fase atual:** P0–P3 concluídas; P4 parcial; P5 (núcleo) e P6 concluídas; núcleo de P9 implementado; P7/P15 em progresso (Brand Intelligence e Site Factory funcionais); P11/P13 com campanha orientada a conversas.
-**Qualidade:** `npm run typecheck` limpo; `npm test` com 34 arquivos e 258 testes passando; dashboard compila com `npm run build` em `dashboard/`.
+**Qualidade:** `npm run typecheck` limpo; `npm test` com 34 arquivos e 262 testes passando; dashboard compila com `npm run build` em `dashboard/`.
 
 ## Entregue
 
@@ -30,6 +30,8 @@
 - Fastify em `127.0.0.1`, health/status, pausa geral.
 - Endpoints administrativos autenticados: confirmar/rejeitar pagamento, assumir/devolver atendimento, registrar saldo, publicar, finalizar, registrar domínio e programar renovação.
 - Configuração da chave PIX pelo painel/API (`GET/PUT /internal/settings`).
+- Controle persistente da autonomia operacional (`GET/PUT /internal/admin/outreach/autonomy`, token administrativo).
+- Aquisição pública de interessados: página `/pedir-demonstracao` e `POST /public/demo-request` com consentimento explícito, honeypot e limite por IP; registra origem, data, finalidade e texto aceito.
 
 ### Financeiro PIX manual + handoff (núcleo de P9)
 - Pagamento por PIX direto para o Rafael; sem Asaas/gateway/webhook financeiro.
@@ -65,10 +67,12 @@
 
 ### P7/P15 - Brand Intelligence e Site Factory (núcleo funcional)
 - Brand profile versionado por lead, com schema Zod, origem/evidência/confiança por fato, validação de contraste e liberação explícita (`brand_profile_*` no MCP).
-- Aplicação Astro compartilhada (`site-factory/`) com Tailwind, layout por família, 10 famílias de seção/estilo, componentes de hero, serviços, sobre, diferenciais, galeria, depoimentos reais, horários, localização, CTA, contato (form Netlify) e rodapé.
+- Brand Intelligence 2.0: o analisador de site extrai pistas reais de identidade (cores predominantes, famílias tipográficas, logo/ícone, Instagram/Facebook/WhatsApp, formulário de contato) sem executar HTML.
+- Briefing de direção de arte por segmento (`design_brief_get`): tipografia, paleta, movimentos de layout, direção de fotos, foco de conversão e o que evitar.
+- Aplicação Astro compartilhada (`site-factory/`) com Tailwind, design system premium, fontes reais da marca com fallback, layout por família, 10 famílias de seção/estilo, componentes de hero, serviços, sobre, diferenciais, galeria, depoimentos reais, horários, localização, CTA, contato (form Netlify) e rodapé.
 - Geração por cliente: validação de conteúdo, cópia segura de imagens (raízes permitidas), `site.json`, build Astro real, validação pós-build (links internos, noindex obrigatório, varredura de segredos).
 - Toda demonstração é `noindex` e identificada como proposta não oficial; sem fotos/depoimentos inventados.
-- Ferramentas MCP: `site_create`, `site_update_content`, `site_generate`, `site_get`, `site_list`, `layout_families_list`.
+- Ferramentas MCP: `site_create`, `site_update_content`, `site_generate`, `site_get`, `site_list`, `layout_families_list`, `design_brief_get`.
 - Teste automatizado executa um build Astro real quando as dependências da fábrica estão instaladas.
 
 ### P7/P15 - Ambientes e isolamento de builds
@@ -85,6 +89,7 @@
 - As 10 famílias foram preservadas; cada uma usa uma combinação própria de seções e variantes.
 - `npm run site:references`: gera os 10 sites de referência com build Astro real (um por família).
 - `npm run site:screenshots`: captura desktop/mobile e verifica overflow em 360/768/1440 com Playwright usando o Chrome instalado.
+- Conjunto premium de 5 referências (`site:references:premium`): barbearia, clínica, restaurante, oficina e beleza, com design system refinado, fontes reais, galeria corrigida e revisão visual registrada em `docs/reference-premium-review.md`.
 - Resultado registrado: 10/10 builds, 0 overflow, 0 erros de console; manifesto e relatório em `sites-out/reference/`.
 - Lighthouse executado em 2026-12-22: 10/10 sites com Performance 100, Boas Práticas 100 e Acessibilidade 96–100 (meta 90 atingida). SEO fica 63–66 em demonstrações por causa do `noindex` intencional; deve ser auditado em produção com domínio real. Relatório em `sites-out/reference/lighthouse-report.json`.
 ### Correções do WhatsApp e privacidade de contatos

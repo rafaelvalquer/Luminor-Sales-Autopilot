@@ -28,6 +28,11 @@ A tag `v1.0.0-rc.1` ainda **não** foi criada: ver `RELEASE_CHECKLIST.md`.
 - Portão comercial na criação de site: sem WhatsApp viável e autorização registrada, nenhuma demonstração completa é desenvolvida.
 - `outreach_start_batch`: primeiros contatos em lote, isolando falhas por lead.
 - Instruções permanentes de autonomia: não perguntar o óbvio; registrar bloqueio individual e seguir com outra oportunidade/fonte/cidade/segmento.
+- Página de aquisição `/pedir-demonstracao` + `POST /public/demo-request`: consentimento explícito, origem/finalidade registradas, honeypot e limite por IP.
+- Brand Intelligence 2.0: pistas de identidade do site público (cores, fontes, logo, canais, formulário).
+- Briefing de direção de arte por segmento (`design_brief_get`).
+- Design system premium da Site Factory: fontes reais com fallback, tipografia fluida, `@layer base`, acessibilidade, hero/serviços/galeria/sobre/diferenciais/CTA/contato redesenhados.
+- Conjunto premium de 5 sites de referência com screenshots desktop/mobile, revisão visual do Codex e Lighthouse >= 90.
 - Gateway WhatsApp com ingestão, outbox, lease/heartbeat, reconciliação de envios incertos.
 - Brand Intelligence versionada com origem, evidência e confiança por fato.
 - Prospecção OpenStreetMap/Overpass e adaptador Google Places; análise de presença digital com SSRF básico.

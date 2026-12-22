@@ -51,7 +51,9 @@ site ou com presença digital deficiente.
 
 ### P7 — Brand Intelligence e Site Factory
 Análise de identidade visual, `brand-profile.json`, Astro + Tailwind, 10 famílias de layout,
-50+ componentes, geração de site personalizado, noindex em demonstrações.
+50+ componentes, geração de site personalizado, noindex em demonstrações. Brand Intelligence 2.0
+extrai cores, fontes, logo e canais do site público; briefing de direção de arte por segmento;
+design system premium com fontes reais e composição editorial.
 **Saída:** site real gerado por lead, build passando.
 
 ### P8 — Hospedagem Netlify
@@ -99,12 +101,14 @@ Endurecimento, permissões, cofre local de segredos, backup/restauração testad
 
 ### P15 — Biblioteca completa de sites
 10 famílias e 50+ variações de componentes, acessibilidade, performance, SEO técnico, 10 sites de
-referência com screenshots desktop/mobile.
+referência com screenshots desktop/mobile. Conjunto premium de 5 referências com revisão visual
+registrada (notas 0–10 por critério), Lighthouse >= 90 em performance/acessibilidade/boas práticas.
 **Saída:** biblioteca validada por build real e checagem responsiva em 360/768/1440.
 
 ### P16 — Testes ponta a ponta e qualidade
 Playwright para responsividade e screenshots, Lighthouse para performance/acessibilidade/SEO,
-testes de contrato, matriz completa, dados de teste realistas.
+testes de contrato, matriz completa, dados de teste realistas. Quality Engine visual: inspeção das
+screenshots pelo Codex com notas por critério; Lighthouse não substitui avaliação estética.
 **Saída:** `TEST_MATRIX.md` completo com evidências automatizadas. Playwright e Lighthouse
 integrados (`site:screenshots`, `site:lighthouse`); SEO de produção depende de domínio real.
 
