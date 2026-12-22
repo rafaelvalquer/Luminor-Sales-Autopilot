@@ -131,7 +131,14 @@ describe("hospedagem Netlify (integração com provedor fake)", () => {
   }
 
   async function builtSite() {
-    const lead = ctx.services.leads.upsert({ companyName: "Barbearia Alfa", phone: "11999990000", source: "manual" });
+    const lead = ctx.services.leads.upsert({
+      companyName: "Barbearia Alfa",
+      phone: "11999990000",
+      source: "manual",
+      contactAuthorized: true,
+      consentSource: "teste",
+    });
+    ctx.services.whatsappVerification.recordCheck({ leadId: lead.id, phone: lead.phoneE164!, registered: true });
     ctx.services.brand.upsert(lead.id, brandFixture());
     ctx.services.brand.validate(lead.id);
     const site = ctx.services.siteFactory.create({ leadId: lead.id, content: siteContentFixture() });
@@ -176,7 +183,14 @@ describe("hospedagem Netlify (integração com provedor fake)", () => {
   });
 
   it("exige build antes de publicar", async () => {
-    const lead = ctx.services.leads.upsert({ companyName: "Sem build", phone: "11999990001", source: "manual" });
+    const lead = ctx.services.leads.upsert({
+      companyName: "Sem build",
+      phone: "11999990001",
+      source: "manual",
+      contactAuthorized: true,
+      consentSource: "teste",
+    });
+    ctx.services.whatsappVerification.recordCheck({ leadId: lead.id, phone: lead.phoneE164!, registered: true });
     ctx.services.brand.upsert(lead.id, brandFixture());
     ctx.services.brand.validate(lead.id);
     const site = ctx.services.siteFactory.create({ leadId: lead.id, content: siteContentFixture() });

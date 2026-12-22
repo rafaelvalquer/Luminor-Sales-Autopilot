@@ -244,6 +244,7 @@ describe("campanha comercial (funil orientado a conversas reais)", () => {
     const lead = createLead({ authorized: true });
     ctx.services.campaignRunner.addLeads({ campaignId: campaign.id, leadIds: [lead.id] });
     setStage(campaign.id, lead.id, "contact_authorized");
+    ctx.services.whatsappVerification.recordCheck({ leadId: lead.id, phone: lead.phoneE164!, registered: true });
     ctx.services.brand.upsert(lead.id, brandFixture());
     ctx.services.brand.validate(lead.id);
     const site = ctx.services.siteFactory.create({ leadId: lead.id, content: siteContentFixture() });

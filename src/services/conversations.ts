@@ -524,6 +524,34 @@ export function createConversationService(
       return { conversation, message: queued.message, task: queued.task, existing: false };
     },
 
+    /**
+     * Lote de primeiros contatos: um lead inelegível não interrompe os demais.
+     * Cada item é validado e enfileirado independentemente.
+     */
+    startOutreachBatch(input: { items: Array<{ leadId: string; body: string }> }) {
+      if (input.items.length === 0) throw new ValidationError("Informe ao menos um contato.");
+      if (input.items.length > 20) throw new ValidationError("Máximo de 20 contatos por lote.");
+      return input.items.map((item) => {
+        try {
+          const result = this.startOutreach({ leadId: item.leadId, body: item.body, sentBy: "codex" });
+          return {
+            leadId: item.leadId,
+            ok: true as const,
+            existing: result.existing,
+            conversationId: result.conversation.id,
+            messageId: result.message.id,
+            taskId: result.task?.id ?? null,
+          };
+        } catch (error) {
+          return {
+            leadId: item.leadId,
+            ok: false as const,
+            error: error instanceof Error ? error.message : String(error),
+          };
+        }
+      });
+    },
+
     markMessageSent(messageId: string, externalId: string): MessageRow {
       const message = getMessage(messageId);
       const conflict = ctx.db

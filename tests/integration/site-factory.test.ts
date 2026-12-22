@@ -69,7 +69,14 @@ describe("site factory (integração, runner fake)", () => {
   });
 
   function leadWithValidatedBrand(name = "Barbearia Alfa", phone = "11999990000") {
-    const lead = ctx.services.leads.upsert({ companyName: name, phone, source: "manual" });
+    const lead = ctx.services.leads.upsert({
+      companyName: name,
+      phone,
+      source: "manual",
+      contactAuthorized: true,
+      consentSource: "teste",
+    });
+    ctx.services.whatsappVerification.recordCheck({ leadId: lead.id, phone: lead.phoneE164!, registered: true });
     ctx.services.brand.upsert(lead.id, brandFixture({ companyName: { value: name, source: "teste", confidence: "provided" } }));
     ctx.services.brand.validate(lead.id);
     return lead;
@@ -81,10 +88,38 @@ describe("site factory (integração, runner fake)", () => {
   }
 
   it("exige perfil visual validado", () => {
-    const lead = ctx.services.leads.upsert({ companyName: "Sem perfil", phone: "11999990001", source: "manual" });
+    const lead = ctx.services.leads.upsert({
+      companyName: "Sem perfil",
+      phone: "11999990001",
+      source: "manual",
+      contactAuthorized: true,
+      consentSource: "teste",
+    });
+    ctx.services.whatsappVerification.recordCheck({ leadId: lead.id, phone: lead.phoneE164!, registered: true });
     expect(() =>
       ctx.services.siteFactory.create({ leadId: lead.id, content: siteContentFixture() }),
     ).toThrow(/perfil visual/i);
+  });
+
+  it("bloqueia site comercial sem canal WhatsApp viável ou sem autorização", () => {
+    const lead = ctx.services.leads.upsert({
+      companyName: "Sem canal",
+      phone: "11999990002",
+      source: "manual",
+      contactAuthorized: true,
+      consentSource: "teste",
+    });
+    ctx.services.brand.upsert(lead.id, brandFixture());
+    ctx.services.brand.validate(lead.id);
+    expect(() =>
+      ctx.services.siteFactory.create({ leadId: lead.id, content: siteContentFixture() }),
+    ).toThrow(/Valide o WhatsApp/);
+
+    ctx.services.whatsappVerification.recordCheck({ leadId: lead.id, phone: lead.phoneE164!, registered: true });
+    ctx.services.leads.setContactAuthorization(lead.id, false);
+    expect(() =>
+      ctx.services.siteFactory.create({ leadId: lead.id, content: siteContentFixture() }),
+    ).toThrow(/autorização de contato/i);
   });
 
   it("gera build demo com identificação e noindex", async () => {

@@ -3,6 +3,7 @@ import { serializeError } from "../core/errors.js";
 import { scoreLead, type LeadScoreResult, type LeadSignals } from "../domain/lead-score.js";
 import type { ProspectCompany, ProspectingSource } from "../integrations/prospecting/source.js";
 import type { WebsiteAnalysis, WebsiteAnalyzer } from "../integrations/prospecting/website-analyzer.js";
+import type { WebsiteContactEnricher } from "../integrations/prospecting/contact-extractor.js";
 import { recordAudit } from "./audit.js";
 import type { ServiceContext } from "./context.js";
 import type { LeadService } from "./leads.js";
@@ -12,6 +13,7 @@ export interface ProspectCandidate {
   sourceId: string;
   companyName: string;
   phone: string | null;
+  email: string | null;
   websiteUrl: string | null;
   instagramUrl: string | null;
   address: string | null;
@@ -39,6 +41,7 @@ export interface ProspectCandidateInput {
   source: string;
   sourceId: string;
   phone?: string | null;
+  email?: string | null;
   websiteUrl?: string | null;
   instagramUrl?: string | null;
   city?: string | null;
@@ -84,7 +87,7 @@ function buildSignals(company: ProspectCompany, analysis: WebsiteAnalysis | null
 
 export function createProspectingService(
   ctx: ServiceContext,
-  deps: { leads: LeadService; sources: ProspectingSource[]; analyzer: WebsiteAnalyzer },
+  deps: { leads: LeadService; sources: ProspectingSource[]; analyzer: WebsiteAnalyzer; enricher?: WebsiteContactEnricher },
 ) {
   function resolveSource(id?: string): ProspectingSource {
     if (!id || id === "auto") {
@@ -123,27 +126,46 @@ export function createProspectingService(
         const analysis = company.websiteUrl
           ? await deps.analyzer.analyze(company.websiteUrl).catch(() => null)
           : null;
-        const signals = buildSignals(company, analysis);
+        // Fonte complementar: site institucional da própria empresa.
+        const contact =
+          company.websiteUrl && !company.phone && deps.enricher
+            ? await deps.enricher.enrich(company.websiteUrl).catch(() => null)
+            : null;
+        const phone = company.phone ?? contact?.phone ?? null;
+        const email = company.email ?? contact?.emails[0] ?? null;
+        const effective: ProspectCompany = {
+          ...company,
+          ...(phone ? { phone } : {}),
+          ...(email ? { email } : {}),
+          evidence: {
+            ...company.evidence,
+            ...(contact && contact.evidence.length > 0
+              ? { contactEnrichment: { finalUrl: contact.finalUrl, evidence: contact.evidence } }
+              : {}),
+          },
+        };
+        const signals = buildSignals(effective, analysis);
         const score = scoreLead(signals);
         const duplicate = deps.leads.findDuplicate({
-          phone: company.phone,
-          websiteUrl: company.websiteUrl,
-          companyName: company.companyName,
-          city: company.city,
+          phone: effective.phone,
+          websiteUrl: effective.websiteUrl,
+          companyName: effective.companyName,
+          city: effective.city,
         });
         candidates.push({
-          source: company.source,
-          sourceId: company.sourceId,
-          companyName: company.companyName,
-          phone: company.phone ?? null,
-          websiteUrl: company.websiteUrl ?? null,
-          instagramUrl: company.instagramUrl ?? null,
-          address: company.address ?? null,
-          city: company.city ?? null,
-          state: company.state ?? null,
-          segment: company.segment ?? input.segment,
-          sourceUrl: company.sourceUrl ?? null,
-          evidence: company.evidence,
+          source: effective.source,
+          sourceId: effective.sourceId,
+          companyName: effective.companyName,
+          phone: effective.phone ?? null,
+          email: effective.email ?? null,
+          websiteUrl: effective.websiteUrl ?? null,
+          instagramUrl: effective.instagramUrl ?? null,
+          address: effective.address ?? null,
+          city: effective.city ?? null,
+          state: effective.state ?? null,
+          segment: effective.segment ?? input.segment,
+          sourceUrl: effective.sourceUrl ?? null,
+          evidence: effective.evidence,
           digitalPresence: analysis,
           signals,
           score,
@@ -192,6 +214,7 @@ export function createProspectingService(
             ...(input.campaignId ? { campaignId: input.campaignId } : {}),
             companyName: candidate.companyName,
             ...(candidate.phone ? { phone: candidate.phone, whatsappId: candidate.phone } : {}),
+            ...(candidate.email ? { email: candidate.email } : {}),
             ...(candidate.city ? { city: candidate.city } : {}),
             ...(candidate.state ? { state: candidate.state } : {}),
             ...(candidate.segment ? { segment: candidate.segment } : {}),

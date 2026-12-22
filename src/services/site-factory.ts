@@ -6,8 +6,9 @@ import { and, desc, eq, type SQL } from "drizzle-orm";
 import { BusinessRuleError, NotFoundError, ValidationError } from "../core/errors.js";
 import { ID_PREFIX, newId } from "../core/ids.js";
 import { getLayoutFamily, suggestLayoutFamily } from "../domain/layout-families.js";
+import { isCodexAccessible } from "../domain/contact-classification.js";
 import { siteContentSchema, validateSiteContent, type SiteContent } from "../domain/site-content.js";
-import { domains, leads, siteBuilds, sites } from "../db/schema.js";
+import { domains, leads, messages, siteBuilds, sites } from "../db/schema.js";
 import { recordAudit, recordEvent } from "./audit.js";
 import { acquireFileLock } from "./build-lock.js";
 import type { BrandIntelligenceService } from "./brand-intelligence.js";
@@ -209,7 +210,11 @@ export interface CreateSiteInput {
   templateFamily?: string;
   content: unknown;
   dealId?: string;
+  /** comercial (padrão), projeto de cliente ou finalidade alternativa autorizada. */
+  purpose?: SitePurpose;
 }
+
+export type SitePurpose = "commercial_demo" | "client_project" | "authorized_other";
 
 export interface GenerateSiteOptions {
   environment?: SiteEnvironment;
@@ -251,6 +256,46 @@ export function createSiteFactoryService(ctx: ServiceContext, deps: SiteFactoryO
         .limit(1)
         .get() ?? null
     );
+  }
+
+  /**
+   * Não desenvolve site comercial para quem não tem canal viável e autorização.
+   * Evita dezenas de demonstrações desperdiçadas (ex.: empresa sem WhatsApp).
+   */
+  function assertCommercialReadiness(leadId: string, purpose: SitePurpose): void {
+    const lead = ctx.db.select().from(leads).where(eq(leads.id, leadId)).get();
+    if (!lead) throw new NotFoundError("lead", leadId);
+    if (lead.doNotContact) {
+      throw new BusinessRuleError("Lead marcado do_not_contact: desenvolvimento de site bloqueado.", { leadId });
+    }
+    if (!isCodexAccessible(lead.classification, lead.codexAccessBlocked)) {
+      throw new BusinessRuleError("Contato pessoal, não classificado ou bloqueado: site comercial bloqueado.", {
+        leadId,
+        classification: lead.classification,
+      });
+    }
+    if (purpose === "authorized_other") {
+      if (!lead.contactAuthorized) {
+        throw new BusinessRuleError("Finalidade alternativa exige autorização de contato registrada.", { leadId });
+      }
+      return;
+    }
+    const inbound = ctx.db
+      .select({ id: messages.id })
+      .from(messages)
+      .where(and(eq(messages.leadId, leadId), eq(messages.direction, "inbound")))
+      .limit(1)
+      .get();
+    const channelReady = lead.whatsappStatus === "available" || Boolean(inbound);
+    if (!channelReady) {
+      throw new BusinessRuleError(
+        "Valide o WhatsApp comercial antes de desenvolver o site. Número sem canal viável não recebe demonstração completa.",
+        { leadId, whatsappStatus: lead.whatsappStatus, phone: lead.phoneE164 ? "presente" : "ausente" },
+      );
+    }
+    if (!lead.contactAuthorized) {
+      throw new BusinessRuleError("Registre a autorização de contato antes de desenvolver o site.", { leadId });
+    }
   }
 
   function parseContent(row: SiteRow): SiteContent {
@@ -313,6 +358,7 @@ export function createSiteFactoryService(ctx: ServiceContext, deps: SiteFactoryO
     }
 
     const site = get(siteId);
+    if (environment === "demo") assertCommercialReadiness(site.leadId, "commercial_demo");
     const brandView = deps.brand.requireValidated(site.leadId);
     const content = parseContent(site);
     const family = getLayoutFamily(site.templateFamily ?? "servicos_gerais");
@@ -544,6 +590,7 @@ export function createSiteFactoryService(ctx: ServiceContext, deps: SiteFactoryO
     create(input: CreateSiteInput): SiteRow {
       const lead = ctx.db.select().from(leads).where(eq(leads.id, input.leadId)).get();
       if (!lead) throw new NotFoundError("lead", input.leadId);
+      assertCommercialReadiness(input.leadId, input.purpose ?? "commercial_demo");
       deps.assertCanCreate?.(input.leadId);
       const brand = deps.brand.requireValidated(input.leadId);
       const content = validateContentOrThrow(input.content);

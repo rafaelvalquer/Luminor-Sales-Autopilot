@@ -299,5 +299,26 @@ describe("conversas e mensagens (integração SQLite)", () => {
         /por hora/,
       );
     });
+    it("lote de primeiros contatos não interrompe por lead inelegível", () => {
+      const eligible = eligibleLead("11999998886");
+      const ineligible = ctx.services.leads.upsert({
+        companyName: "Sem autorização",
+        phone: "11999998887",
+        source: "manual",
+      });
+      const results = ctx.services.conversations.startOutreachBatch({
+        items: [
+          { leadId: eligible.id, body: "Olá! Proposta personalizada, posso mostrar?" },
+          { leadId: ineligible.id, body: "Olá! Proposta personalizada, posso mostrar?" },
+        ],
+      });
+      expect(results).toHaveLength(2);
+      expect(results[0]?.ok).toBe(true);
+      const second = results[1];
+      expect(second?.ok).toBe(false);
+      if (second && !second.ok) expect(second.error).toMatch(/Autorização/);
+      const conversation = ctx.services.conversations.list({}).find((row) => row.leadId === eligible.id)!;
+      expect(ctx.services.conversations.listMessages(conversation.id)).toHaveLength(1);
+    });
   });
 });

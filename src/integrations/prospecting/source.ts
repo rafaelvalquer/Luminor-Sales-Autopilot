@@ -12,6 +12,7 @@ export interface ProspectCompany {
   sourceId: string;
   companyName: string;
   phone?: string;
+  email?: string;
   websiteUrl?: string;
   instagramUrl?: string;
   address?: string;

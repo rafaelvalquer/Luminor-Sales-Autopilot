@@ -20,6 +20,7 @@ import { createNetlifyHostingService } from "./netlify-hosting.js";
 import { createOverviewService } from "./overview.js";
 import { createOverpassProspectingSource } from "../integrations/prospecting/overpass-source.js";
 import { createWebsiteAnalyzer } from "../integrations/prospecting/website-analyzer.js";
+import { createWebsiteContactEnricher } from "../integrations/prospecting/contact-extractor.js";
 import type { ProspectingSource } from "../integrations/prospecting/source.js";
 import { createNetlifyClient } from "../integrations/netlify/client.js";
 import type { HostingProvider } from "../integrations/netlify/hosting.js";
@@ -60,6 +61,7 @@ export function createServices(options: CreateServicesOptions) {
     leads,
     sources: options.prospectingSources ?? [createOverpassProspectingSource()],
     analyzer: createWebsiteAnalyzer(options.websiteFetch ? { fetchImpl: options.websiteFetch } : {}),
+    enricher: createWebsiteContactEnricher(options.websiteFetch ? { fetchImpl: options.websiteFetch } : {}),
   });
   const campaigns = createCampaignService(ctx);
   const campaignRunner = createCampaignRunnerService(ctx, { campaigns, prospecting, leads });

@@ -45,7 +45,14 @@ describe.skipIf(!factoryAvailable)("site factory (build Astro real)", () => {
   it(
     "compila um site completo com Astro e Tailwind",
     async () => {
-      const lead = ctx.services.leads.upsert({ companyName: "Barbearia Alfa", phone: "11999990000", source: "manual" });
+      const lead = ctx.services.leads.upsert({
+        companyName: "Barbearia Alfa",
+        phone: "11999990000",
+        source: "manual",
+        contactAuthorized: true,
+        consentSource: "teste",
+      });
+      ctx.services.whatsappVerification.recordCheck({ leadId: lead.id, phone: lead.phoneE164!, registered: true });
       ctx.services.brand.upsert(lead.id, brandFixture());
       ctx.services.brand.validate(lead.id);
       const site = ctx.services.siteFactory.create({ leadId: lead.id, content: siteContentFixture() });

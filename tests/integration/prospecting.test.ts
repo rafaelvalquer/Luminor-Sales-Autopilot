@@ -93,4 +93,37 @@ describe("prospecção real (integração com fonte fake)", () => {
       ctx.services.prospecting.search({ city: "Campinas", segment: "padaria", source: "inexistente" }),
     ).rejects.toThrow(/Fonte desconhecida/);
   });
+
+  it("completa telefone e e-mail a partir do site institucional quando a fonte não traz contato", async () => {
+    ctx.close();
+    const source: ProspectingSource = {
+      id: "site_only",
+      label: "Fonte sem telefone",
+      requiresNetwork: false,
+      async search() {
+        return [
+          {
+            source: "site_only",
+            sourceId: "1",
+            companyName: "Empresa Só Site",
+            websiteUrl: "https://empresa.example.com",
+            city: "Campinas",
+            segment: "padaria",
+            evidence: { origem: "teste" },
+          },
+        ];
+      },
+    };
+    const fetchWithContact = (async () =>
+      new Response(
+        '<html><head><title>Empresa</title></head><body><a href="https://wa.me/5511966665555">WhatsApp</a><a href="mailto:contato@empresa.com.br">Email</a></body></html>',
+        { status: 200, headers: { "content-type": "text/html" } },
+      )) as typeof fetch;
+    ctx = createTestServices({ prospectingSources: [source], websiteFetch: fetchWithContact });
+
+    const result = await ctx.services.prospecting.search({ city: "Campinas", segment: "padaria" });
+    expect(result.candidates[0]?.phone).toBe("+5511966665555");
+    expect(result.candidates[0]?.email).toBe("contato@empresa.com.br");
+    expect(result.candidates[0]?.evidence.contactEnrichment).toBeTruthy();
+  });
 });

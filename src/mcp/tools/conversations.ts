@@ -109,6 +109,26 @@ export function registerConversationTools(server: McpServer, services: Services)
   );
 
   server.registerTool(
+    "outreach_start_batch",
+    {
+      description:
+        "Executa primeiros contatos em lote (até 20). Um lead inelegível NÃO interrompe os demais: retorna ok/erro por lead. Cada mensagem deve ser individualizada. O worker do gateway envia automaticamente.",
+      inputSchema: {
+        items: z
+          .array(
+            z.object({
+              leadId: z.string().min(1),
+              body: z.string().min(1).max(4_000),
+            }),
+          )
+          .min(1)
+          .max(20),
+      },
+    },
+    async (args) => runTool(() => services.conversations.startOutreachBatch(args)),
+  );
+
+  server.registerTool(
     "message_queue_reply",
     {
       description:
