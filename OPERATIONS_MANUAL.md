@@ -164,6 +164,7 @@ cd ..
 - Builds são serializados por processo e por lock de arquivo entre processos; artefatos antigos nunca são sobrescritos.
 - `npm run site:references` gera os 10 sites de referência (um por família) em `sites-out/reference/` com manifesto.
 - `npm run site:screenshots` captura desktop/mobile e valida overflow em 360/768/1440 (Playwright + Chrome instalado).
+- `npm run site:lighthouse` audita performance, acessibilidade, boas práticas e SEO; relatórios em `sites-out/reference/`.
 
 ## Prospecção de leads
 

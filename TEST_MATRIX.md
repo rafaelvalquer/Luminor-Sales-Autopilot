@@ -65,6 +65,7 @@
 | --- | --- | --- |
 | `npm run site:references` | Build Astro real dos 10 sites de referência | 10/10 gerados (2026-12-22) |
 | `npm run site:screenshots` | Screenshots desktop/mobile + overflow 360/768/1440 via Playwright/Chrome | 10 sites, 0 overflow, 0 erros de console (2026-12-22) |
+| `npm run site:lighthouse` | Lighthouse (performance, acessibilidade, boas práticas, SEO) nos 10 sites | 10/10: performance 100, boas práticas 100, acessibilidade 96–100; SEO demo noindex (2026-12-22) |
 
 Esses comandos devem ser executados na homologação final; resultados ficam em `sites-out/reference/`.
 

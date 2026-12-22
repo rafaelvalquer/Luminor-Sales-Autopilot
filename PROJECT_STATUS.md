@@ -84,8 +84,7 @@
 - `npm run site:references`: gera os 10 sites de referência com build Astro real (um por família).
 - `npm run site:screenshots`: captura desktop/mobile e verifica overflow em 360/768/1440 com Playwright usando o Chrome instalado.
 - Resultado registrado: 10/10 builds, 0 overflow, 0 erros de console; manifesto e relatório em `sites-out/reference/`.
-- Lighthouse e auditoria de acessibilidade ainda pendentes (P16).
-
+- Lighthouse executado em 2026-12-22: 10/10 sites com Performance 100, Boas Práticas 100 e Acessibilidade 96–100 (meta 90 atingida). SEO fica 63–66 em demonstrações por causa do `noindex` intencional; deve ser auditado em produção com domínio real. Relatório em `sites-out/reference/lighthouse-report.json`.
 ### Correções do WhatsApp e privacidade de contatos
 - Envio com estados consistentes: falha temporária mantém a mensagem na fila; definitiva encerra; incerta vira `unknown` e exige reconciliação (nunca reenvia sozinho).
 - Lease com heartbeat periódico, `workerId` único e validação de propriedade em complete/fail/heartbeat.
@@ -94,6 +93,13 @@
 - Contatos desconhecidos no WhatsApp entram como `unclassified`, sem consentimento automático.
 - O Codex só acessa conversas `business`/`existing_client` não bloqueadas; pessoais e não classificadas ficam restritas ao administrador.
 - Classificação e bloqueio administrativos via API; conversas pessoais nunca são expostas ao Codex nem respondidas automaticamente.
+
+### Confiabilidade do envio (lease e reconciliação)
+- Estado `sending` persistido ANTES da chamada externa ao WhatsApp.
+- Se o processo morrer durante o envio, a mensagem vira `unknown` e é reconciliada; nunca é reenviada às cegas.
+- Token único por lease; `heartbeat`, `complete` e `fail` validam atomicamente dono, token, estado e expiração.
+- Worker antigo não altera tarefa recuperada; cancelamentos concorrentes não são sobrescritos.
+- Cancelamento não interrompe chamada externa em andamento (evita estado inconsistente).
 
 ### P11/P18 - Playbook de campanha e retomada de negociações
 - Playbook persistente (14 estágios) por lead: registro → marca → validação → site → build → demo → abordagem → envio → negociação → PIX → pagamento informado → handoff → ganho/perdido.

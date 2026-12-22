@@ -52,7 +52,15 @@ function startServer(root: string): Promise<{ port: number; close: () => Promise
     server.listen(0, "127.0.0.1", () => {
       const address = server.address();
       const port = typeof address === "object" && address ? address.port : 0;
-      resolvePromise({ port, close: () => new Promise<void>((done) => server.close(() => done())) });
+      resolvePromise({
+        port,
+        close: () =>
+          new Promise<void>((done) => {
+            // Chrome mantém conexões keep-alive; sem isso o close nunca retorna.
+            server.closeAllConnections?.();
+            server.close(() => done());
+          }),
+      });
     });
   });
 }
@@ -123,9 +131,13 @@ try {
 }
 
 writeFileSync(resolve("sites-out/reference/lighthouse-report.json"), JSON.stringify(report, null, 2));
+const REQUIRED_CATEGORIES = ["performance", "accessibility", "best-practices"] as const;
 const failed = report.filter(
-  (entry) => entry.error !== undefined || Object.values(entry.scores).some((score) => score < 90),
+  (entry) =>
+    entry.error !== undefined ||
+    REQUIRED_CATEGORIES.some((category) => (entry.scores[category] ?? 0) < 90),
 );
-console.log(`\n${report.length} sites auditados. ${failed.length} abaixo da meta 90 ou com erro.`);
+console.log(`\n${report.length} sites auditados. ${failed.length} abaixo da meta 90 (performance/acessibilidade/boas práticas).`);
+console.log("SEO de demonstração é noindex por regra comercial; deve ser validado no build de produção.");
 console.log("Relatório: sites-out/reference/lighthouse-report.json");
 if (failed.length > 0) process.exitCode = 1;

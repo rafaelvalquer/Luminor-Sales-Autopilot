@@ -63,7 +63,11 @@ function startServer(root: string): Promise<{ port: number; close: () => Promise
       resolvePromise({
         server,
         port,
-        close: () => new Promise<void>((done) => server.close(() => done())),
+        close: () =>
+          new Promise<void>((done) => {
+            server.closeAllConnections?.();
+            server.close(() => done());
+          }),
       });
     });
   });

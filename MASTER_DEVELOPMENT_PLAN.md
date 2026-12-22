@@ -96,8 +96,8 @@ referência com screenshots desktop/mobile.
 ### P16 — Testes ponta a ponta e qualidade
 Playwright para responsividade e screenshots, Lighthouse para performance/acessibilidade/SEO,
 testes de contrato, matriz completa, dados de teste realistas.
-**Saída:** `TEST_MATRIX.md` completo com evidências automatizadas. Playwright já integrado;
-Lighthouse pendente.
+**Saída:** `TEST_MATRIX.md` completo com evidências automatizadas. Playwright e Lighthouse
+integrados (`site:screenshots`, `site:lighthouse`); SEO de produção depende de domínio real.
 
 ### P17 — Instalador e manuais
 Instalador PowerShell, configuração guiada, manuais de instalação e operação.
