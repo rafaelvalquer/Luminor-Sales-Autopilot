@@ -27,6 +27,13 @@ export interface SendTextResult {
   externalId: string;
 }
 
+/** Confirmação de entrega/leitura do provedor (ack do WhatsApp). */
+export interface AckEvent {
+  externalId: string;
+  /** 1-2: enviada; 3: entregue; 4: lida; negativo: falha. */
+  ack: number;
+}
+
 export type WhatsAppState =
   | "stopped"
   | "initializing"
@@ -50,5 +57,8 @@ export interface CommunicationChannel {
   isReady(): boolean;
   status(): WhatsAppStatus;
   sendText(input: SendTextInput): Promise<SendTextResult>;
+  /** Verifica se o número possui WhatsApp (não envia mensagem). */
+  isRegisteredNumber(phoneE164: string): Promise<boolean>;
   onInbound(handler: (message: InboundWhatsAppMessage) => Promise<void>): void;
+  onAck(handler: (event: AckEvent) => void): void;
 }

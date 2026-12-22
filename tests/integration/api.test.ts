@@ -265,6 +265,7 @@ describe("API local (Fastify inject)", () => {
       }),
       start: async () => {},
       stop: async () => {},
+      isRegisteredNumber: async (phone: string) => phone.endsWith("9999"),
     };
     const withWhats = await buildApiServer({
       services: ctx.services,
@@ -289,6 +290,17 @@ describe("API local (Fastify inject)", () => {
     const status = await withWhats.inject({ method: "GET", url: `/connect/whatsapp/status?token=${token}` });
     expect(status.json().state).toBe("qr_required");
     expect(status.json().qrDataUrl).toMatch(/^data:image\/png;base64,/);
+
+    const numbers = await withWhats.inject({
+      method: "POST",
+      url: "/internal/whatsapp/check-numbers",
+      headers: operatorHeaders,
+      payload: { phones: ["+5511999999999", "+5511888888888"] },
+    });
+    expect(numbers.json().results).toEqual([
+      { phone: "+5511999999999", registered: true },
+      { phone: "+5511888888888", registered: false },
+    ]);
 
     const denied = await withWhats.inject({ method: "GET", url: "/connect/whatsapp?token=invalido" });
     expect(denied.statusCode).toBe(403);

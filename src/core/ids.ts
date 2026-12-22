@@ -30,4 +30,7 @@ export const ID_PREFIX = {
   brand: "brand",
   build: "build",
   campaignLead: "clead",
+  campaignBatch: "cbatch",
+  campaignActivity: "cact",
+  whatsappCheck: "wcheck",
 } as const;

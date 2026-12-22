@@ -1,5 +1,5 @@
 import { desc, eq, inArray, sql } from "drizzle-orm";
-import { auditLog, campaigns, deals, handoffs, leads, messages, payments, sites, tasks } from "../db/schema.js";
+import { auditLog, campaignLeads, campaigns, deals, handoffs, leads, messages, payments, sites, tasks } from "../db/schema.js";
 import type { ServiceContext } from "./context.js";
 
 /**
@@ -25,12 +25,21 @@ export function createOverviewService(ctx: ServiceContext) {
       );
       const contactsMade = countOf(
         db
-          .select({ n: sql<number>`count(*)` })
+          .select({ n: sql<number>`count(distinct ${messages.leadId})` })
           .from(messages)
           .where(sql`${messages.direction} = 'outbound' and ${messages.status} = 'sent'`),
       );
       const responsesReceived = countOf(
-        db.select({ n: sql<number>`count(*)` }).from(messages).where(eq(messages.direction, "inbound")),
+        db
+          .select({ n: sql<number>`count(distinct ${messages.leadId})` })
+          .from(messages)
+          .where(sql`${messages.direction} = 'inbound' and ${messages.responseKind} in ('human_interest','human_neutral','human_refusal','opt_out')`),
+      );
+      const conversationsEstablished = countOf(
+        db
+          .select({ n: sql<number>`count(distinct ${campaignLeads.leadId})` })
+          .from(campaignLeads)
+          .where(sql`${campaignLeads.establishedAt} is not null`),
       );
       const openDeals = db.select().from(deals).where(eq(deals.status, "open")).all();
       const wonDeals = countOf(db.select({ n: sql<number>`count(*)` }).from(deals).where(eq(deals.status, "won")));
@@ -82,6 +91,7 @@ export function createOverviewService(ctx: ServiceContext) {
         sitesPublished,
         contactsMade,
         responsesReceived,
+        conversationsEstablished,
         negotiationsInProgress: openDeals.length,
         reportedPayments,
         salesConfirmed: wonDeals,

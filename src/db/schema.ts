@@ -31,7 +31,16 @@ export const campaigns = sqliteTable(
     targetCity: text("target_city"),
     targetState: text("target_state"),
     targetSegment: text("target_segment"),
+    /** Campo legado: mantido para compatibilidade. A meta operacional é goalConversations. */
     goalLeads: integer("goal_leads").notNull().default(0),
+    /** "conversations": meta = conversas comerciais efetivamente estabelecidas. */
+    goalKind: text("goal_kind").notNull().default("conversations"),
+    goalConversations: integer("goal_conversations").notNull().default(0),
+    limitsJson: text("limits_json").notNull().default("{}"),
+    progressJson: text("progress_json").notNull().default("{}"),
+    outcome: text("outcome"),
+    outcomeReason: text("outcome_reason"),
+    lastCheckpointAt: integer("last_checkpoint_at"),
     notes: text("notes"),
     ...timestamps(),
   },
@@ -49,8 +58,13 @@ export const campaignLeads = sqliteTable(
     leadId: text("lead_id")
       .notNull()
       .references(() => leads.id),
-    stage: text("stage").notNull().default("registered"),
+    stage: text("stage").notNull().default("company_found"),
     checkpointJson: text("checkpoint_json").notNull().default("{}"),
+    /** Momento em que a conversa comercial foi estabelecida (conta na meta uma única vez). */
+    establishedAt: integer("established_at"),
+    firstResponseAt: integer("first_response_at"),
+    lastContactAt: integer("last_contact_at"),
+    attemptCount: integer("attempt_count").notNull().default(0),
     lastError: text("last_error"),
     ...timestamps(),
   },
@@ -88,6 +102,10 @@ export const leads = sqliteTable(
     consentAt: integer("consent_at"),
     doNotContact: integer("do_not_contact", { mode: "boolean" }).notNull().default(false),
     doNotContactReason: text("do_not_contact_reason"),
+    /** unknown | unverified | available | invalid (verificação real do canal). */
+    whatsappStatus: text("whatsapp_status").notNull().default("unknown"),
+    whatsappCheckedAt: integer("whatsapp_checked_at"),
+    lastContactAt: integer("last_contact_at"),
     classification: text("classification").notNull().default("business"),
     codexAccessBlocked: integer("codex_access_blocked", { mode: "boolean" }).notNull().default(false),
     codexAccessBlockedReason: text("codex_access_blocked_reason"),
@@ -145,6 +163,12 @@ export const messages = sqliteTable(
     mediaType: text("media_type"),
     mediaPath: text("media_path"),
     status: text("status").notNull().default("received"),
+    /** Classificação da resposta inbound: human_interest, auto_reply, absence, bot, invalid_number, opt_out... */
+    responseKind: text("response_kind"),
+    responseMetaJson: text("response_meta_json").notNull().default("{}"),
+    /** Confirmação de entrega/leitura do provedor: none | sent | delivered | read | failed. */
+    deliveryStatus: text("delivery_status").notNull().default("none"),
+    deliveryUpdatedAt: integer("delivery_updated_at"),
     isUntrusted: integer("is_untrusted", { mode: "boolean" }).notNull().default(true),
     riskFlagsJson: text("risk_flags_json").notNull().default("[]"),
     sentBy: text("sent_by"),
@@ -400,4 +424,74 @@ export const events = sqliteTable(
     createdAt: integer("created_at").notNull(),
   },
   (t) => [index("events_type_idx").on(t.type), index("events_created_idx").on(t.createdAt)],
+);
+
+/**
+ * Histórico de verificação de número no WhatsApp.
+ * Uma verificação NUNCA é um contato comercial: registra apenas se o canal existe.
+ */
+export const whatsappChecks = sqliteTable(
+  "whatsapp_checks",
+  {
+    id: text("id").primaryKey(),
+    leadId: text("lead_id").references(() => leads.id),
+    phoneE164: text("phone_e164").notNull(),
+    /** available | invalid | unverified */
+    state: text("state").notNull(),
+    source: text("source").notNull().default("channel"),
+    evidenceJson: text("evidence_json").notNull().default("{}"),
+    checkedAt: integer("checked_at").notNull(),
+  },
+  (t) => [
+    index("whatsapp_checks_lead_idx").on(t.leadId, t.checkedAt),
+    index("whatsapp_checks_phone_idx").on(t.phoneE164, t.checkedAt),
+  ],
+);
+
+/** Lotes de prospecção contínua por campanha (limites e retomada). */
+export const campaignBatches = sqliteTable(
+  "campaign_batches",
+  {
+    id: text("id").primaryKey(),
+    campaignId: text("campaign_id")
+      .notNull()
+      .references(() => campaigns.id),
+    source: text("source").notNull(),
+    city: text("city"),
+    segment: text("segment"),
+    requestedLimit: integer("requested_limit").notNull().default(0),
+    found: integer("found").notNull().default(0),
+    qualified: integer("qualified").notNull().default(0),
+    duplicates: integer("duplicates").notNull().default(0),
+    skipped: integer("skipped").notNull().default(0),
+    registered: integer("registered").notNull().default(0),
+    addedToCampaign: integer("added_to_campaign").notNull().default(0),
+    /** completed | failed | limit_reached */
+    status: text("status").notNull().default("completed"),
+    error: text("error"),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [index("campaign_batches_campaign_idx").on(t.campaignId, t.createdAt)],
+);
+
+/** Trilha append-only do funil: cada evento sustenta relatórios e retomada. */
+export const campaignActivity = sqliteTable(
+  "campaign_activity",
+  {
+    id: text("id").primaryKey(),
+    campaignId: text("campaign_id")
+      .notNull()
+      .references(() => campaigns.id),
+    campaignLeadId: text("campaign_lead_id"),
+    leadId: text("lead_id"),
+    type: text("type").notNull(),
+    fromStage: text("from_stage"),
+    toStage: text("to_stage"),
+    detailJson: text("detail_json").notNull().default("{}"),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [
+    index("campaign_activity_campaign_idx").on(t.campaignId, t.createdAt),
+    index("campaign_activity_lead_idx").on(t.leadId, t.createdAt),
+  ],
 );

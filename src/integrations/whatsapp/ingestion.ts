@@ -102,6 +102,16 @@ export async function ingestWhatsAppMessage(
     receivedAt: message.timestamp,
   });
 
+  // Com o Codex fechado a mensagem já fica persistida; o funil é reconciliado
+  // quando a campanha processar a resposta (sem contar automáticas como contato).
+  if (!result.duplicate) {
+    try {
+      services.campaignRunner.recordInboundMessage({ leadId: lead.id, messageId: result.message.id });
+    } catch {
+      // A ingestão da mensagem não pode falhar por causa do bookkeeping da campanha.
+    }
+  }
+
   return {
     duplicate: result.duplicate,
     leadId: lead.id,

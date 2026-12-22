@@ -123,7 +123,10 @@ $mcpConfig = @{
     luminor = @{
       command = "node"
       args = @("--import", "tsx", (Join-Path $root "src\mcp\stdio.ts"))
-      env = @{ LUMINOR_DB_PATH = (Join-Path $root "data\luminor.db") }
+      env = @{
+        LUMINOR_DB_PATH = (Join-Path $root "data\luminor.db")
+        DOTENV_CONFIG_PATH = (Join-Path $root ".env")
+      }
     }
   }
 }

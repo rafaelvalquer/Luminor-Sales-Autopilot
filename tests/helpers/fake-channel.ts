@@ -1,4 +1,5 @@
 import type {
+  AckEvent,
   CommunicationChannel,
   InboundWhatsAppMessage,
   SendTextInput,
@@ -13,7 +14,9 @@ export class FakeCommunicationChannel implements CommunicationChannel {
   ready = true;
   failNext = false;
   nextError: Error | null = null;
+  readonly registeredNumbers = new Set<string>();
   private inboundHandler: ((message: InboundWhatsAppMessage) => Promise<void>) | null = null;
+  private ackHandler: ((event: AckEvent) => void) | null = null;
   private state: WhatsAppStatus = {
     state: "connected",
     qr: null,
@@ -52,12 +55,25 @@ export class FakeCommunicationChannel implements CommunicationChannel {
     return { externalId: `fake_out_${this.sent.length}` };
   }
 
+  async isRegisteredNumber(phoneE164: string): Promise<boolean> {
+    return this.registeredNumbers.has(phoneE164);
+  }
+
   onInbound(handler: (message: InboundWhatsAppMessage) => Promise<void>): void {
     this.inboundHandler = handler;
+  }
+
+  onAck(handler: (event: AckEvent) => void): void {
+    this.ackHandler = handler;
   }
 
   async emitInbound(message: InboundWhatsAppMessage): Promise<void> {
     if (!this.inboundHandler) throw new Error("Nenhum handler inbound registrado");
     await this.inboundHandler(message);
+  }
+
+  emitAck(externalId: string, ack: number): void {
+    if (!this.ackHandler) throw new Error("Nenhum handler de ack registrado");
+    this.ackHandler({ externalId, ack });
   }
 }

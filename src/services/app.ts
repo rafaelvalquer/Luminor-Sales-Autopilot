@@ -15,6 +15,7 @@ import { createProspectingService } from "./prospecting.js";
 import { createSettingsService, type PixKeyType } from "./settings.js";
 import { createSiteFactoryService, type BuildCommandRunner, type SiteFactoryConfig } from "./site-factory.js";
 import { createTaskService } from "./tasks.js";
+import { createWhatsAppVerificationService } from "./whatsapp-verification.js";
 import { createNetlifyHostingService } from "./netlify-hosting.js";
 import { createOverviewService } from "./overview.js";
 import { createOverpassProspectingSource } from "../integrations/prospecting/overpass-source.js";
@@ -51,6 +52,15 @@ export function createServices(options: CreateServicesOptions) {
   const handoffs = createHandoffService(ctx, { conversations });
   const leads = createLeadService(ctx, { conversations });
   const brand = createBrandIntelligenceService(ctx);
+  const deals = createDealService(ctx);
+  const domains = createDomainService(ctx);
+  const prospecting = createProspectingService(ctx, {
+    leads,
+    sources: options.prospectingSources ?? [createOverpassProspectingSource()],
+    analyzer: createWebsiteAnalyzer(options.websiteFetch ? { fetchImpl: options.websiteFetch } : {}),
+  });
+  const campaigns = createCampaignService(ctx);
+  const campaignRunner = createCampaignRunnerService(ctx, { campaigns, prospecting, leads });
   const siteFactoryConfig: SiteFactoryConfig = {
     factoryDir: resolve("site-factory"),
     workDir: resolve("data/site-work"),
@@ -61,15 +71,9 @@ export function createServices(options: CreateServicesOptions) {
   const siteFactory = createSiteFactoryService(ctx, {
     brand,
     config: siteFactoryConfig,
+    assertCanCreate: (leadId) => campaignRunner.assertSiteCreationAllowed(leadId),
     ...(options.siteFactory?.runner ? { runner: options.siteFactory.runner } : {}),
   });
-  const prospecting = createProspectingService(ctx, {
-    leads,
-    sources: options.prospectingSources ?? [createOverpassProspectingSource()],
-    analyzer: createWebsiteAnalyzer(options.websiteFetch ? { fetchImpl: options.websiteFetch } : {}),
-  });
-  const deals = createDealService(ctx);
-  const domains = createDomainService(ctx);
   const hosting =
     options.netlify?.hosting ??
     createNetlifyClient({
@@ -77,8 +81,6 @@ export function createServices(options: CreateServicesOptions) {
       ...(options.netlify?.fetchImpl ? { fetchImpl: options.netlify.fetchImpl } : {}),
     });
   const netlify = createNetlifyHostingService(ctx, { hosting, siteFactory, deals, domains });
-  const campaigns = createCampaignService(ctx);
-  const campaignRunner = createCampaignRunnerService(ctx, { campaigns });
 
   return {
     ctx,
@@ -95,6 +97,7 @@ export function createServices(options: CreateServicesOptions) {
     brand,
     siteFactory,
     netlify,
+    whatsappVerification: createWhatsAppVerificationService(ctx, { tasks }),
     overview: createOverviewService(ctx),
     settings,
   };

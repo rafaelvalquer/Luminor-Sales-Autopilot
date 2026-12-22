@@ -5,7 +5,7 @@ import type { Services } from "../../services/app.js";
 import type { LeaseRef } from "../../services/tasks.js";
 import type { CommunicationChannel } from "./channel.js";
 
-export type WorkerRunOutcome = "idle" | "sent" | "cancelled" | "retried" | "uncertain" | "failed";
+export type WorkerRunOutcome = "idle" | "sent" | "checked" | "cancelled" | "retried" | "uncertain" | "failed";
 
 export interface OutboundWorkerOptions {
   services: Services;
@@ -103,19 +103,50 @@ export function startOutboundWorker(options: OutboundWorkerOptions): {
     busy = true;
     let taskId: string | null = null;
     try {
-      const task = services.tasks.claimNext(["whatsapp.send_message"], undefined, { workerId, leaseMs });
+      const task = services.tasks.claimNext(["whatsapp.send_message", "whatsapp.check_number"], undefined, { workerId, leaseMs });
       if (!task) return "idle";
       taskId = task.id;
       const lease: LeaseRef | undefined = task.leaseToken
         ? { workerId, leaseToken: task.leaseToken }
         : undefined;
 
-      let payload: { messageId?: string; conversationId?: string };
+      let payload: { messageId?: string; conversationId?: string; leadId?: string; phone?: string };
       try {
-        payload = JSON.parse(task.payloadJson) as { messageId?: string; conversationId?: string };
+        payload = JSON.parse(task.payloadJson) as typeof payload;
       } catch {
         payload = {};
       }
+
+      // Verificação de canal: NUNCA conta como contato comercial.
+      if (task.type === "whatsapp.check_number") {
+        if (!payload.phone) {
+          safeFail(task.id, "Payload sem phone", lease);
+          return "retried";
+        }
+        try {
+          const registered = await channel.isRegisteredNumber(payload.phone);
+          services.whatsappVerification.recordCheck({
+            leadId: payload.leadId ?? null,
+            phone: payload.phone,
+            registered,
+            source: "channel",
+          });
+          safeComplete(task.id, { registered }, lease);
+          return "checked";
+        } catch (error) {
+          const reason = errorMessage(error);
+          services.whatsappVerification.recordCheck({
+            leadId: payload.leadId ?? null,
+            phone: payload.phone,
+            registered: null,
+            source: "channel",
+            error: reason,
+          });
+          safeFail(task.id, reason, lease);
+          return "retried";
+        }
+      }
+
       if (!payload.messageId) {
         safeFail(task.id, "Payload sem messageId", lease);
         return "retried";
@@ -133,6 +164,14 @@ export function startOutboundWorker(options: OutboundWorkerOptions): {
         context = services.conversations.validateOutboundSend(messageId);
       } catch (error) {
         const reason = errorMessage(error);
+        services.conversations.cancelMessage(messageId, reason, { cancelTask: false });
+        safeComplete(task.id, { outcome: "cancelled", reason }, lease);
+        return "cancelled";
+      }
+
+      const campaignGate = services.campaignRunner.assertOutreachAllowed(context.lead.id);
+      if (!campaignGate.allowed) {
+        const reason = campaignGate.reason ?? "Limite da campanha atingido.";
         services.conversations.cancelMessage(messageId, reason, { cancelTask: false });
         safeComplete(task.id, { outcome: "cancelled", reason }, lease);
         return "cancelled";
@@ -168,6 +207,12 @@ export function startOutboundWorker(options: OutboundWorkerOptions): {
             text: context.message.body,
           });
           services.conversations.markMessageSent(messageId, sent.externalId);
+          try {
+            services.campaignRunner.recordOutboundSent({ leadId: context.lead.id, messageId });
+          } catch (campaignError) {
+            // A mensagem já saiu: falha de bookkeeping da campanha não pode virar "incerto".
+            logger.warn({ err: campaignError, messageId }, "Falha ao atualizar funil da campanha após envio");
+          }
           safeComplete(task.id, { externalId: sent.externalId }, lease);
           return "sent";
         } catch (error) {
@@ -176,6 +221,16 @@ export function startOutboundWorker(options: OutboundWorkerOptions): {
 
           if (classification === "definitive") {
             services.conversations.markMessageFailed(messageId, reason);
+            const phone = context.lead.phoneE164 ?? context.lead.whatsappId;
+            if (phone) {
+              services.whatsappVerification.recordCheck({
+                leadId: context.lead.id,
+                phone,
+                registered: false,
+                source: "send_failure",
+                error: reason,
+              });
+            }
             safeComplete(task.id, { outcome: "definitive_failure", reason }, lease);
             return "failed";
           }

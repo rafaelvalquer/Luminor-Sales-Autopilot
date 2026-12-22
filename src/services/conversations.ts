@@ -4,6 +4,7 @@ import { ID_PREFIX, newId } from "../core/ids.js";
 import { detectOptOut } from "../core/opt-out.js";
 import { sanitizeInboundText } from "../core/untrusted-text.js";
 import { canAutoReply, isCodexAccessible } from "../domain/contact-classification.js";
+import { classifyInboundResponse } from "../domain/response-classification.js";
 import { conversations, leads, messages } from "../db/schema.js";
 import { recordAudit, recordEvent } from "./audit.js";
 import type { ServiceContext } from "./context.js";
@@ -212,6 +213,8 @@ export function createConversationService(ctx: ServiceContext, deps: { tasks: Ta
 
       const sanitized = sanitizeInboundText(input.body ?? "");
       const optOut = detectOptOut(sanitized.text).optOut;
+      const response = classifyInboundResponse(sanitized.text);
+      const responseKind = optOut ? "opt_out" : response.kind;
       const now = input.receivedAt ?? ctx.clock();
 
       return ctx.db.transaction(() => {
@@ -232,6 +235,13 @@ export function createConversationService(ctx: ServiceContext, deps: { tasks: Ta
             mediaType: input.mediaType ?? null,
             mediaPath: input.mediaPath ?? null,
             status: "received",
+            responseKind,
+            responseMetaJson: JSON.stringify({
+              kind: responseKind,
+              isHuman: response.isHuman,
+              isAutomatic: response.isAutomatic,
+              matched: response.matched,
+            }),
             isUntrusted: true,
             riskFlagsJson: JSON.stringify(sanitized.riskFlags),
             sentBy: null,
@@ -397,9 +407,47 @@ export function createConversationService(ctx: ServiceContext, deps: { tasks: Ta
       if (conflict && conflict.id !== messageId) {
         throw new ValidationError(`externalId ${externalId} já registrado em outra mensagem.`);
       }
-      ctx.db.update(messages).set({ status: "sent", externalId }).where(eq(messages.id, messageId)).run();
+      const now = ctx.clock();
+      ctx.db
+        .update(messages)
+        .set({ status: "sent", externalId, deliveryStatus: "sent", deliveryUpdatedAt: now })
+        .where(eq(messages.id, messageId))
+        .run();
       recordAudit(ctx, { actor: "whatsapp-gateway", action: "message.sent", entityType: "message", entityId: messageId, detail: { externalId } });
       return getMessage(messageId);
+    },
+
+    /**
+     * Atualização de entrega/leitura vinda do provedor (ack do WhatsApp).
+     * Monotônica: nunca regride read → delivered → sent.
+     */
+    markDeliveryAck(externalId: string, ack: number): MessageRow | null {
+      const message = ctx.db
+        .select()
+        .from(messages)
+        .where(and(eq(messages.channel, "whatsapp"), eq(messages.externalId, externalId)))
+        .get();
+      if (!message) return null;
+      const next = ack >= 4 ? "read" : ack === 3 ? "delivered" : ack >= 0 ? "sent" : "failed";
+      const rank: Record<string, number> = { none: 0, sent: 1, delivered: 2, read: 3, failed: -1 };
+      const current = message.deliveryStatus ?? "none";
+      const shouldUpdate =
+        next === "failed" ? current !== "read" : (rank[next] ?? 0) > (rank[current] ?? 0);
+      if (!shouldUpdate) return message;
+      const now = ctx.clock();
+      ctx.db
+        .update(messages)
+        .set({ deliveryStatus: next, deliveryUpdatedAt: now })
+        .where(eq(messages.id, message.id))
+        .run();
+      recordAudit(ctx, {
+        actor: "whatsapp-gateway",
+        action: "message.delivery_ack",
+        entityType: "message",
+        entityId: message.id,
+        detail: { ack, status: next },
+      });
+      return getMessage(message.id);
     },
 
     markMessageFailed(messageId: string, error: string): void {

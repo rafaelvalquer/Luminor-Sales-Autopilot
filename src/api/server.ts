@@ -20,6 +20,7 @@ export interface WhatsAppControl {
   status(): WhatsAppStatus & { workerRunning: boolean };
   start(): Promise<void>;
   stop(): Promise<void>;
+  isRegisteredNumber(phoneE164: string): Promise<boolean>;
 }
 
 export interface ApiDeps {
@@ -179,6 +180,30 @@ export async function buildApiServer(deps: ApiDeps) {
     const host = deps.env.LUMINOR_API_HOST === "0.0.0.0" ? "127.0.0.1" : deps.env.LUMINOR_API_HOST;
     return { url: `http://${host}:${deps.env.LUMINOR_API_PORT}/connect/whatsapp?token=${token}`, expiresAt };
   });
+
+  app.post<{ Body: { phones?: string[] } }>(
+    "/internal/whatsapp/check-numbers",
+    { preHandler: requireOperator },
+    async (request, reply) => {
+      if (!deps.whatsapp) {
+        reply.code(409).send({ error: "whatsapp_disabled" });
+        return;
+      }
+      const phones = (request.body?.phones ?? []).slice(0, 20);
+      const results: Array<{ phone: string; registered: boolean | null; error?: string }> = [];
+      for (const phone of phones) {
+        try {
+          const registered = await deps.whatsapp.isRegisteredNumber(phone);
+          deps.services.whatsappVerification.recordExternalCheck({ phone, registered, source: "api" });
+          results.push({ phone, registered });
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          results.push({ phone, registered: null, error: message });
+        }
+      }
+      return { results };
+    },
+  );
 
   app.get<{ Querystring: { token?: string } }>("/connect/whatsapp", async (request, reply) => {
     if (!connectTokenValid(request.query.token)) {
@@ -379,11 +404,23 @@ export async function buildApiServer(deps: ApiDeps) {
     deps.services.campaigns.list({ limit: 200 }).map((campaign) => deps.services.campaignRunner.progress(campaign.id)),
   );
 
+  app.get<{ Params: { campaignId: string } }>(
+    "/internal/admin/campaigns/:campaignId/report",
+    { preHandler: requireAdmin },
+    async (request) => deps.services.campaignRunner.report(request.params.campaignId),
+  );
+
+  app.get<{ Params: { campaignId: string } }>(
+    "/internal/admin/campaigns/:campaignId/control",
+    { preHandler: requireAdmin },
+    async (request) => deps.services.campaignRunner.control(request.params.campaignId),
+  );
+
   app.post<{ Params: { campaignId: string }; Body: { status?: string } }>(
     "/internal/admin/campaigns/:campaignId/status",
     { preHandler: requireAdmin },
     async (request) => {
-      const allowed = ["active", "paused", "archived"] as const;
+      const allowed = ["active", "paused", "goal_reached", "limits_reached", "archived"] as const;
       const status = request.body?.status;
       if (!status || !(allowed as readonly string[]).includes(status)) {
         return { error: "invalid_status", allowed };

@@ -10,6 +10,7 @@ export interface WhatsAppRuntime {
   start(): Promise<void>;
   stop(): Promise<void>;
   status(): WhatsAppStatus & { enabled: true; workerRunning: boolean };
+  isRegisteredNumber(phoneE164: string): Promise<boolean>;
 }
 
 export interface WhatsAppRuntimeDeps {
@@ -50,6 +51,14 @@ export function createWhatsAppRuntime(deps: WhatsAppRuntimeDeps): WhatsAppRuntim
     }
   });
 
+  channel.onAck((event) => {
+    try {
+      deps.services.conversations.markDeliveryAck(event.externalId, event.ack);
+    } catch (error) {
+      deps.logger.warn({ err: error, externalId: event.externalId }, "Falha ao registrar confirmação de entrega");
+    }
+  });
+
   return {
     start: () => channel.start(),
     stop: async () => {
@@ -57,5 +66,6 @@ export function createWhatsAppRuntime(deps: WhatsAppRuntimeDeps): WhatsAppRuntim
       await channel.stop();
     },
     status: () => ({ ...channel.status(), enabled: true, workerRunning: true }),
+    isRegisteredNumber: (phoneE164: string) => channel.isRegisteredNumber(phoneE164),
   };
 }

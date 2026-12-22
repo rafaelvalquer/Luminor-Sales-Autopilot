@@ -5,6 +5,7 @@ import { ExternalServiceError } from "../../core/errors.js";
 import { normalizePhoneE164BR } from "../../core/phone.js";
 import type { Logger } from "../../logger.js";
 import type {
+  AckEvent,
   CommunicationChannel,
   InboundMedia,
   InboundWhatsAppMessage,
@@ -33,6 +34,7 @@ const RECONNECT_MAX_MS = 60_000;
 export function createWhatsAppWebJsChannel(options: WhatsAppWebJsOptions): CommunicationChannel {
   let client: WhatsAppClient | null = null;
   let inboundHandler: ((message: InboundWhatsAppMessage) => Promise<void>) | null = null;
+  let ackHandler: ((event: AckEvent) => void) | null = null;
   let reconnectTimer: NodeJS.Timeout | null = null;
   let reconnectAttempts = 0;
   let stopping = false;
@@ -149,6 +151,11 @@ export function createWhatsAppWebJsChannel(options: WhatsAppWebJsOptions): Commu
     instance.on("message", (message: Message) => {
       void handleIncoming(message);
     });
+    instance.on("message_ack", (message: Message, ack: number) => {
+      if (message.fromMe === false) return;
+      const externalId = message.id?._serialized ?? message.id?.id;
+      if (externalId && ackHandler) ackHandler({ externalId, ack });
+    });
 
     try {
       await instance.initialize();
@@ -203,8 +210,22 @@ export function createWhatsAppWebJsChannel(options: WhatsAppWebJsOptions): Commu
       return { externalId };
     },
 
+    async isRegisteredNumber(phoneE164: string): Promise<boolean> {
+      if (!client || status.state !== "connected") {
+        throw new ExternalServiceError("whatsapp", "WhatsApp não está conectado.");
+      }
+      const digits = phoneE164.replace(/\D/g, "");
+      if (digits.length < 10) return false;
+      const numberId = await client.getNumberId(digits);
+      return Boolean(numberId);
+    },
+
     onInbound(handler): void {
       inboundHandler = handler;
+    },
+
+    onAck(handler): void {
+      ackHandler = handler;
     },
   };
 }

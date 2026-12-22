@@ -9,6 +9,7 @@ import { registerOpsTools } from "./tools/ops.js";
 import { registerProspectingTools } from "./tools/prospecting.js";
 import { registerSiteFactoryTools } from "./tools/site-factory.js";
 import { registerSystemTools } from "./tools/system.js";
+import { registerWhatsAppTools } from "./tools/whatsapp.js";
 
 export interface McpServerDeps {
   services: Services;
@@ -32,6 +33,7 @@ export function createMcpServer(deps: McpServerDeps): McpServer {
   registerSiteFactoryTools(server, deps.services);
   registerNetlifyTools(server, deps.services);
   registerConversationTools(server, deps.services);
+  registerWhatsAppTools(server, deps.services);
   registerOpsTools(server, deps.services);
   return server;
 }

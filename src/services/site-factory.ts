@@ -219,6 +219,8 @@ export interface SiteFactoryOptions {
   brand: BrandIntelligenceService;
   config: SiteFactoryConfig;
   runner?: BuildCommandRunner;
+  /** Portão opcional: bloqueia desenvolvimento antes de WhatsApp validado + autorização. */
+  assertCanCreate?: (leadId: string) => void;
 }
 
 export function createSiteFactoryService(ctx: ServiceContext, deps: SiteFactoryOptions) {
@@ -542,6 +544,7 @@ export function createSiteFactoryService(ctx: ServiceContext, deps: SiteFactoryO
     create(input: CreateSiteInput): SiteRow {
       const lead = ctx.db.select().from(leads).where(eq(leads.id, input.leadId)).get();
       if (!lead) throw new NotFoundError("lead", input.leadId);
+      deps.assertCanCreate?.(input.leadId);
       const brand = deps.brand.requireValidated(input.leadId);
       const content = validateContentOrThrow(input.content);
       const family = input.templateFamily

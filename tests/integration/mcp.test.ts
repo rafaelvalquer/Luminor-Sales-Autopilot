@@ -50,6 +50,16 @@ describe("servidor MCP (transporte em memória)", () => {
         "balance_due_get",
         "sales_awaiting_confirmation_list",
         "audit_list",
+        "campaign_start",
+        "campaign_control",
+        "campaign_next_batch",
+        "campaign_report",
+        "campaign_sync",
+        "campaign_record_response",
+        "whatsapp_validate_number",
+        "whatsapp_contact_state",
+        "whatsapp_gateway_status",
+        "whatsapp_connect_page",
       ]),
     );
     // Ações administrativas e confirmação financeira NUNCA são expostas ao Codex.
@@ -127,5 +137,28 @@ describe("servidor MCP (transporte em memória)", () => {
     ) as { ok: boolean; counts: { leads: number } };
     expect(health.ok).toBe(true);
     expect(health.counts.leads).toBe(0);
+  });
+
+  it("interpreta 'busque 30 clientes' como meta de 30 conversas e expõe controle/relatório", async () => {
+    const started = parseToolResult(
+      await client.callTool({
+        name: "campaign_start",
+        arguments: { name: "Buscar 30 clientes", targetCity: "Campinas", targetSegment: "barbearia", goalLeads: 30 },
+      }),
+    ) as { campaign: { id: string; goalConversations: number }; goal: number };
+    expect(started.goal).toBe(30);
+    expect(started.campaign.goalConversations).toBe(30);
+
+    const control = parseToolResult(
+      await client.callTool({ name: "campaign_control", arguments: { campaignId: started.campaign.id } }),
+    ) as { goal: { goal: number; established: number }; nextStep: string };
+    expect(control.goal.goal).toBe(30);
+    expect(control.goal.established).toBe(0);
+    expect(control.nextStep).toBeTruthy();
+
+    const report = parseToolResult(
+      await client.callTool({ name: "campaign_report", arguments: { campaignId: started.campaign.id } }),
+    ) as { conversations: { established: number } };
+    expect(report.conversations.established).toBe(0);
   });
 });
