@@ -106,14 +106,19 @@ export function evaluateOutreachEligibility(context: OutreachPolicyContext): Out
       classification: contact.classification,
     });
   }
-  if (!contact.recipientAuthorized) {
-    return decision(
-      context,
-      false,
-      "recipient_authorization_missing",
-      "Autorização do destinatário não registrada: contato não autorizado. Não inferir consentimento de telefone público.",
-    );
-  }
+const isFirstContact =
+  context.action === "initiate_outreach";
+
+if (!contact.recipientAuthorized) {
+  return decision(
+    context,
+    false,
+    "recipient_authorization_missing",
+    isFirstContact
+      ? "Primeira abordagem sem autorização do destinatário."
+      : "Comunicação não autorizada."
+  );
+}
   if (!contact.phone) {
     return decision(context, false, "no_phone", "Lead sem telefone comercial válido.");
   }
