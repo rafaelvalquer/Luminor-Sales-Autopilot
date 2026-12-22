@@ -2,7 +2,7 @@
 
 **Última atualização:** 2026-12-22 (revisão de escopo: PIX manual, sem gateway externo)
 **Fase atual:** P0–P3 concluídas; P4 parcial; P5 (núcleo) e P6 concluídas; núcleo de P9 implementado; P7/P15 em progresso (Brand Intelligence e Site Factory funcionais).
-**Qualidade:** `npm run typecheck` limpo; `npm test` com 20 arquivos e 136 testes passando.
+**Qualidade:** `npm run typecheck` limpo; `npm test` com 22 arquivos e 148 testes passando.
 
 ## Entregue
 
@@ -69,21 +69,27 @@
 - Ferramentas MCP: `site_create`, `site_update_content`, `site_generate`, `site_get`, `site_list`, `layout_families_list`.
 - Teste automatizado executa um build Astro real quando as dependências da fábrica estão instaladas.
 
+### P8 - Netlify (núcleo implementado)
+- Cliente da API Netlify: criação de site, consulta, listagem, deploy por digest (upload só do necessário), polling, rollback, domínio próprio e SSL.
+- Serviço com idempotência local: reutiliza o projeto Netlify do site; demonstração noindex; produção bloqueada sem quitação confirmada + domínio ativo + HTTPS.
+- Ferramentas MCP: `netlify_account_overview`, `site_publish_demo`, `site_publish_production`, `site_deploy_status`, `site_rollback`, `site_set_domain`, `site_validate_https`.
+- Script `npm run netlify:login` para conectar a conta sem expor o token no chat.
+- Bloqueio externo: `NETLIFY_AUTH_TOKEN` ainda não configurado nesta máquina; homologação real de deploy pendente.
+
 ## Próximos passos
 
 1. **P15 - Biblioteca visual**: ampliar de 10 famílias/12 componentes para 50+ componentes e variações, com testes de responsividade.
-2. **P8 - Netlify**: deploy preview/staging/produção, rollback, domínio, HTTPS, controle de consumo.
-3. **P10 - Domínios**: integração real de registrador e renovação.
-4. **P12 - Dashboard React**: confirmação manual, transferências, CRM, WhatsApp, sites, prospecção e configurações.
-5. **Playbook operacional (P11/P18)**: executar o comando de campanha de 30 leads e o comando de retomada de mensagens ponta a ponta.
-6. **P16-P19**: E2E, instalador, homologação assistida.
+2. **P10 - Domínios**: integração real de registrador e renovação.
+3. **P12 - Dashboard React**: confirmação manual, transferências, CRM, WhatsApp, sites, prospecção, Netlify e configurações.
+4. **Playbook operacional (P11/P18)**: executar o comando de campanha de 30 leads e o comando de retomada de mensagens ponta a ponta.
+5. **P16-P19**: E2E, instalador, homologação assistida.
 
 ## Bloqueios externos (registrados)
 
 | Dependência | Necessário para | Estado |
 | --- | --- | --- |
 | Sessão WhatsApp (celular do Rafael) | P5, contatos reais | Pendente |
-| `NETLIFY_AUTH_TOKEN` | P8, publicação | Pendente |
+| `NETLIFY_AUTH_TOKEN` | P8, publicação | Pendente (use `npm run netlify:login`) |
 | Credenciais do registrador de domínio | P10 | Pendente |
 | Interface do dashboard | confirmação visual das ações administrativas | Pendente (API já pronta) |
 | Autorização de produção | Contatos/pagamentos/publicação reais | Pendente por regra |

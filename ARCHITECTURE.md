@@ -60,7 +60,7 @@ Convenções:
 | Porta | Adaptador real | Estado |
 | --- | --- | --- |
 | `CommunicationChannel` | `whatsapp-web.js` | fase P5 |
-| `HostingProvider` | Netlify | fase P8 |
+| `HostingProvider` | Netlify | implementado (token pendente) |
 | `DomainRegistrar` | registrador manual/API | fase P10 |
 | `ProspectingSource` | fontes autorizadas | fase P6 |
 
@@ -133,6 +133,20 @@ Codex → brand_profile_upsert (fatos com origem/confiança) → brand_profile_v
 - Sem material autorizado, usa-se composição gráfica com a marca — nunca fotos falsas.
 - Depoimentos só existem quando fornecidos com fonte; nada é inventado.
 - O perfil visual é versionado e qualquer alteração volta para `draft` até nova validação.
+
+## Netlify (hospedagem)
+
+```
+site_generate → sites-out/<siteId>
+site_publish_demo → HostingProvider (Netlify API): cria/reutiliza site → deploy por digest
+                  → previewUrl (noindex, proposta não oficial)
+site_publish_production → gating: quitação confirmada + aprovação + domínio ativo + HTTPS
+                        → deploy → produção indexável
+```
+
+- `NETLIFY_AUTH_TOKEN` vem do `.env` local (script `npm run netlify:login`); nunca versionado.
+- Deploy idempotente no projeto do site; rollback restaura deploy anterior e é auditado.
+- Sem token, o adaptador falha com mensagem clara; testes usam provedor fake e fetch injetado.
 
 ## Segurança de conteúdo não confiável
 

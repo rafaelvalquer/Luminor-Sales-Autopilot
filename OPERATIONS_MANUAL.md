@@ -42,7 +42,7 @@ npm test
 | `LUMINOR_AUTOMATION_PAUSED` | pausa inicial | `false` |
 | `PIX_KEY_TYPE` / `PIX_KEY` | chave PIX (painel ou `.env`; nunca versionar) | `PHONE` / vazio |
 | `SITE_PRICE_CENTS` / `INITIAL_PAYMENT_CENTS` / `FINAL_PAYMENT_CENTS` / `ANNUAL_RENEWAL_CENTS` | tabela oficial; valores divergentes impedem iniciar | 29700 / 14850 / 14850 / 9900 |
-| `NETLIFY_AUTH_TOKEN` | hospedagem (fase P8) | vazio |
+| `NETLIFY_AUTH_TOKEN` | hospedagem Netlify (use `npm run netlify:login`) | vazio |
 | `GOOGLE_PLACES_API_KEY` | fonte de prospecção Google Places (opcional) | vazio |
 | `PROSPECT_USER_AGENT` | identificação nas consultas Overpass | `LuminorSalesAutopilot/0.1` |
 | `WHATSAPP_ENABLED` | sobe o gateway WhatsApp junto da API | `false` |
@@ -104,6 +104,19 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:4780/internal/automation/pa
 - Devolver ao Codex: `POST /internal/admin/conversations/:conversationId/return-to-codex`.
 - Saldo: `POST /internal/admin/deals/:dealId/balance-payment`.
 - Transferências pendentes: `GET /internal/admin/handoffs`.
+
+## Netlify (hospedagem)
+
+1. Conecte a conta: `npm run netlify:login` (abre a página de tokens, valida e grava
+   `NETLIFY_AUTH_TOKEN` no `.env` local, sem exibir o token).
+2. Alternativa: crie um Personal Access Token em Netlify → User settings → Applications e preencha
+   `NETLIFY_AUTH_TOKEN` manualmente no `.env`.
+3. Ferramentas MCP: `netlify_account_overview`, `site_publish_demo`, `site_publish_production`,
+   `site_deploy_status`, `site_rollback`, `site_set_domain`, `site_validate_https`.
+4. Demonstração: publicada como proposta não oficial, sempre `noindex`.
+5. Produção: bloqueada sem quitação integral confirmada, domínio ativo e HTTPS válido.
+6. Custos/consumo detalhados não são expostos pela API pública: use o dashboard do Netlify.
+7. O deploy usa manifesto SHA-1 e envia apenas os arquivos solicitados pelo Netlify.
 
 ## Site Factory
 

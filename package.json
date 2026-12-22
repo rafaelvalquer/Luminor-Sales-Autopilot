@@ -16,7 +16,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "tsx src/db/migrate-cli.ts"
+    "db:migrate": "tsx src/db/migrate-cli.ts",
+    "netlify:login": "powershell -ExecutionPolicy Bypass -File ./scripts/netlify-login.ps1"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.0",

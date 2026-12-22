@@ -22,6 +22,7 @@ const services = createServices({
     ...(env.GOOGLE_PLACES_API_KEY ? { googlePlacesApiKey: env.GOOGLE_PLACES_API_KEY } : {}),
     ...(env.PROSPECT_USER_AGENT ? { userAgent: env.PROSPECT_USER_AGENT } : {}),
   }),
+  netlify: { token: env.NETLIFY_AUTH_TOKEN },
 });
 const server = createMcpServer({ services });
 const transport = new StdioServerTransport();

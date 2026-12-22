@@ -1,7 +1,7 @@
 # TEST_MATRIX.md
 
 **Execução:** `npm test` (Vitest) e `npm run typecheck`.
-**Último resultado:** 20 arquivos, 136 testes, todos passando (2026-12-22).
+**Último resultado:** 22 arquivos, 148 testes, todos passando (2026-12-22).
 
 ## Testes automatizados
 
@@ -27,6 +27,8 @@
 | `tests/integration/brand-intelligence.test.ts` | Integração | Perfil versionado, validação, contraste, avisos de confiança/fotos, lead inexistente | ✅ |
 | `tests/integration/site-factory.test.ts` | Integração | Perfil validado obrigatório, dados de build, cópia segura de assets, versionamento de conteúdo, falha de build, reprovação de qualidade (runner fake) | ✅ |
 | `tests/integration/site-factory-real-build.test.ts` | E2E local | Build Astro + Tailwind real do site gerado, saída com `index.html` e página de agradecimento (executa quando a fábrica está instalada) | ✅ |
+| `tests/unit/netlify-client.test.ts` | Contrato | Token obrigatório, criação de site, deploy por digest (manifesto/upload/polling), domínio, SSL, rollback, mapeamento de erros | ✅ |
+| `tests/integration/netlify-hosting.test.ts` | Integração | Publicação de demo idempotente, build obrigatório, gating de produção (pagamento + domínio + HTTPS), domínio registrado, rollback, validação SSL | ✅ |
 
 ## Segurança coberta por teste
 

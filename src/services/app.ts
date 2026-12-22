@@ -14,9 +14,12 @@ import { createProspectingService } from "./prospecting.js";
 import { createSettingsService, type PixKeyType } from "./settings.js";
 import { createSiteFactoryService, type BuildCommandRunner, type SiteFactoryConfig } from "./site-factory.js";
 import { createTaskService } from "./tasks.js";
+import { createNetlifyHostingService } from "./netlify-hosting.js";
 import { createOverpassProspectingSource } from "../integrations/prospecting/overpass-source.js";
 import { createWebsiteAnalyzer } from "../integrations/prospecting/website-analyzer.js";
 import type { ProspectingSource } from "../integrations/prospecting/source.js";
+import { createNetlifyClient } from "../integrations/netlify/client.js";
+import type { HostingProvider } from "../integrations/netlify/hosting.js";
 
 export interface CreateServicesOptions {
   db: Db;
@@ -27,6 +30,7 @@ export interface CreateServicesOptions {
   prospectingSources?: ProspectingSource[];
   websiteFetch?: typeof fetch;
   siteFactory?: { config?: Partial<SiteFactoryConfig>; runner?: BuildCommandRunner };
+  netlify?: { hosting?: HostingProvider; token?: string; fetchImpl?: typeof fetch };
 }
 
 /**
@@ -62,19 +66,30 @@ export function createServices(options: CreateServicesOptions) {
     sources: options.prospectingSources ?? [createOverpassProspectingSource()],
     analyzer: createWebsiteAnalyzer(options.websiteFetch ? { fetchImpl: options.websiteFetch } : {}),
   });
+  const deals = createDealService(ctx);
+  const domains = createDomainService(ctx);
+  const hosting =
+    options.netlify?.hosting ??
+    createNetlifyClient({
+      ...(options.netlify?.token ? { token: options.netlify.token } : {}),
+      ...(options.netlify?.fetchImpl ? { fetchImpl: options.netlify.fetchImpl } : {}),
+    });
+  const netlify = createNetlifyHostingService(ctx, { hosting, siteFactory, deals, domains });
+
   return {
     ctx,
     tasks,
     campaigns: createCampaignService(ctx),
     leads,
     conversations,
-    deals: createDealService(ctx),
+    deals,
     handoffs,
     payments: createPaymentService(ctx, { tasks, handoffs, settings }),
-    domains: createDomainService(ctx),
+    domains,
     prospecting,
     brand,
     siteFactory,
+    netlify,
     settings,
   };
 }

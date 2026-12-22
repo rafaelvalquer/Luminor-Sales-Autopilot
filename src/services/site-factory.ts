@@ -293,6 +293,26 @@ export function createSiteFactoryService(ctx: ServiceContext, deps: SiteFactoryO
       return parseContent(get(siteId));
     },
 
+    /** Atualiza metadados de deploy/publicação (Netlify). */
+    updateDeployment(
+      siteId: string,
+      patch: {
+        netlifySiteId?: string;
+        deployStatus?: string;
+        previewUrl?: string;
+        productionUrl?: string;
+        indexable?: boolean;
+      },
+    ): SiteRow {
+      get(siteId);
+      ctx.db
+        .update(sites)
+        .set({ ...patch, updatedAt: ctx.clock() })
+        .where(eq(sites.id, siteId))
+        .run();
+      return get(siteId);
+    },
+
     create(input: CreateSiteInput): SiteRow {
       const lead = ctx.db.select().from(leads).where(eq(leads.id, input.leadId)).get();
       if (!lead) throw new NotFoundError("lead", input.leadId);

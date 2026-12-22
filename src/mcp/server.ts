@@ -4,6 +4,7 @@ import { registerBrandTools } from "./tools/brand.js";
 import { registerCampaignTools } from "./tools/campaigns.js";
 import { registerConversationTools } from "./tools/conversations.js";
 import { registerLeadTools } from "./tools/leads.js";
+import { registerNetlifyTools } from "./tools/netlify.js";
 import { registerOpsTools } from "./tools/ops.js";
 import { registerProspectingTools } from "./tools/prospecting.js";
 import { registerSiteFactoryTools } from "./tools/site-factory.js";
@@ -29,6 +30,7 @@ export function createMcpServer(deps: McpServerDeps): McpServer {
   registerProspectingTools(server, deps.services);
   registerBrandTools(server, deps.services);
   registerSiteFactoryTools(server, deps.services);
+  registerNetlifyTools(server, deps.services);
   registerConversationTools(server, deps.services);
   registerOpsTools(server, deps.services);
   return server;
