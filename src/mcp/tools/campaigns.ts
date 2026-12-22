@@ -107,6 +107,33 @@ export function registerCampaignTools(server: McpServer, services: Services): vo
   );
 
   server.registerTool(
+    "campaign_block_lead",
+    {
+      description:
+        "Bloqueia um lead na campanha (falta de dado, erro externo, revisão humana). Ele sai da fila operacional até ser retomado.",
+      inputSchema: {
+        campaignId: z.string().min(1),
+        leadId: z.string().min(1),
+        reason: z.string().min(3).max(1_000),
+      },
+    },
+    async (args) => runTool(() => services.campaignRunner.blockLead(args)),
+  );
+
+  server.registerTool(
+    "campaign_resume_lead",
+    {
+      description: "Retoma um lead bloqueado, preservando o histórico de checkpoints.",
+      inputSchema: {
+        campaignId: z.string().min(1),
+        leadId: z.string().min(1),
+        note: z.string().max(1_000).optional(),
+      },
+    },
+    async (args) => runTool(() => services.campaignRunner.resumeLead(args)),
+  );
+
+  server.registerTool(
     "campaign_progress",
     {
       description: "Progresso da campanha: meta, total, ativos, ganhos, perdidos e contagem por estágio.",

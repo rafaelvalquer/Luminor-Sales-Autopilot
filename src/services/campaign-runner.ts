@@ -1,15 +1,16 @@
-import { and, asc, desc, eq, gt, inArray, notInArray } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, ne, notInArray, sql } from "drizzle-orm";
 import { BusinessRuleError, NotFoundError, ValidationError } from "../core/errors.js";
 import { ID_PREFIX, newId } from "../core/ids.js";
 import {
   CAMPAIGN_PLAYBOOK,
   CAMPAIGN_STAGES,
   canAdvanceCampaign,
-  isTerminalCampaignStage,
   nextCampaignStage,
   type CampaignStage,
+  type PlaybookEntry,
 } from "../domain/campaign-playbook.js";
 import {
+  auditLog,
   brandProfiles,
   campaignLeads,
   conversations,
@@ -33,6 +34,20 @@ export interface CampaignCheckpoint {
   note: string | null;
   updatedAt: number;
   history: Array<{ stage: CampaignStage; at: number }>;
+  blocked?: { reason: string; at: number; by: string } | null;
+}
+
+export interface CampaignActionItem {
+  campaignLeadId: string;
+  leadId: string;
+  companyName: string;
+  phone: string | null;
+  contactAuthorized: boolean;
+  stage: CampaignStage;
+  nextStage: CampaignStage | null;
+  waitingOn: string | null;
+  checkpoint: CampaignCheckpoint | null;
+  action: PlaybookEntry | null;
 }
 
 function parseCheckpoint(raw: string): CampaignCheckpoint | null {
@@ -78,21 +93,37 @@ export function createCampaignRunnerService(ctx: ServiceContext, deps: { campaig
       .all();
   }
 
-  /** Evidência objetiva no banco para cada checkpoint. Nada é aceito por declaração. */
-  function validateEvidence(leadId: string, stage: CampaignStage): string[] {
+  function conversationForLead(leadId: string) {
+    return ctx.db
+      .select()
+      .from(conversations)
+      .where(eq(conversations.leadId, leadId))
+      .orderBy(desc(conversations.lastMessageAt))
+      .limit(1)
+      .get();
+  }
+
+  /**
+   * Evidência válida é a produzida DURANTE a campanha (>= entrada do lead nela)
+   * e vinculada ao lead correto. Evita reutilizar artefatos de campanhas antigas.
+   */
+  function validateEvidence(leadId: string, stage: CampaignStage, since: number): string[] {
     const missing: string[] = [];
+    const brand = latestBrand(leadId);
+    const site = latestSite(leadId);
     switch (stage) {
       case "brand_profiled":
-        if (!latestBrand(leadId)) missing.push("brand_profile");
+        if (!brand || brand.updatedAt < since) missing.push("brand_profile_after_campaign_start");
         break;
       case "brand_validated":
-        if (latestBrand(leadId)?.status !== "validated") missing.push("brand_profile_validated");
+        if (!brand || brand.status !== "validated" || brand.updatedAt < since) {
+          missing.push("brand_profile_validated_after_campaign_start");
+        }
         break;
       case "site_created":
-        if (!latestSite(leadId)) missing.push("site");
+        if (!site || site.updatedAt < since) missing.push("site_after_campaign_start");
         break;
       case "site_built": {
-        const site = latestSite(leadId);
         const build = site
           ? ctx.db
               .select()
@@ -102,49 +133,80 @@ export function createCampaignRunnerService(ctx: ServiceContext, deps: { campaig
               .limit(1)
               .get()
           : undefined;
-        if (!build || build.status !== "built") missing.push("site_build_demo");
+        if (!build || build.status !== "built" || build.createdAt < since) missing.push("site_build_demo_after_campaign_start");
         break;
       }
       case "demo_published": {
-        const site = latestSite(leadId);
-        if (!site || !["demo_published", "staging_published", "production_published"].includes(site.deployStatus)) {
-          missing.push("demo_published");
+        if (!site || site.updatedAt < since || !["demo_published", "staging_published", "production_published"].includes(site.deployStatus)) {
+          missing.push("demo_published_after_campaign_start");
         }
         break;
       }
       case "outreach_prepared":
-        if (!outboundMessages(leadId).some((message) => ["queued", "sent"].includes(message.status))) {
-          missing.push("outbound_message");
+        if (!outboundMessages(leadId).some((message) => message.createdAt >= since && ["queued", "sent"].includes(message.status))) {
+          missing.push("outbound_message_after_campaign_start");
         }
         break;
       case "outreach_sent":
-        if (!outboundMessages(leadId).some((message) => message.status === "sent")) missing.push("outbound_sent");
+        if (!outboundMessages(leadId).some((message) => message.createdAt >= since && message.status === "sent")) {
+          missing.push("outbound_sent_after_campaign_start");
+        }
         break;
       case "negotiating": {
         const lead = ctx.db.select().from(leads).where(eq(leads.id, leadId)).get();
-        if (!lead || !["engaged", "negotiating"].includes(lead.status)) missing.push("lead_engaged");
+        if (!lead || lead.updatedAt < since || !["engaged", "negotiating"].includes(lead.status)) missing.push("lead_engaged_after_campaign_start");
         break;
       }
-      case "pix_sent":
-        if (!ctx.db.select().from(payments).where(eq(payments.leadId, leadId)).get()) missing.push("payment_instructions");
+      case "pix_sent": {
+        const paymentRows = ctx.db
+          .select()
+          .from(payments)
+          .where(and(eq(payments.leadId, leadId), gte(payments.createdAt, since)))
+          .all();
+        if (paymentRows.length === 0) {
+          missing.push("payment_after_campaign_start");
+        } else {
+          const sentAudit = ctx.db
+            .select()
+            .from(auditLog)
+            .where(
+              and(
+                eq(auditLog.action, "payment.instructions_sent"),
+                inArray(auditLog.entityId, paymentRows.map((row) => row.id)),
+                gte(auditLog.createdAt, since),
+              ),
+            )
+            .get();
+          if (!sentAudit) missing.push("payment_instructions_sent_audit");
+        }
         break;
+      }
       case "payment_reported": {
         const reported = ctx.db
           .select()
           .from(payments)
-          .where(and(eq(payments.leadId, leadId), inArray(payments.status, ["reported", "confirmed"])))
+          .where(and(eq(payments.leadId, leadId), inArray(payments.status, ["reported", "confirmed"]), gte(payments.createdAt, since)))
           .get();
-        const handoff = ctx.db.select().from(handoffs).where(eq(handoffs.leadId, leadId)).get();
-        if (!reported && !handoff) missing.push("payment_reported_or_handoff");
+        const handoff = ctx.db
+          .select()
+          .from(handoffs)
+          .where(and(eq(handoffs.leadId, leadId), gte(handoffs.createdAt, since)))
+          .get();
+        if (!reported && !handoff) missing.push("payment_reported_or_handoff_after_campaign_start");
         break;
       }
       case "handoff":
-        if (!ctx.db.select().from(handoffs).where(eq(handoffs.leadId, leadId)).get()) missing.push("handoff");
+        if (!ctx.db.select().from(handoffs).where(and(eq(handoffs.leadId, leadId), gte(handoffs.createdAt, since))).get()) {
+          missing.push("handoff_after_campaign_start");
+        }
         break;
       case "closed_won": {
         const deal = latestDeal(leadId);
         const lead = ctx.db.select().from(leads).where(eq(leads.id, leadId)).get();
-        if (deal?.stage !== "delivered" && lead?.status !== "won") missing.push("deal_delivered_or_lead_won");
+        const wonAfter =
+          (deal?.stage === "delivered" && deal.updatedAt >= since) ||
+          (lead?.status === "won" && lead.updatedAt >= since);
+        if (!wonAfter) missing.push("deal_delivered_or_lead_won_after_campaign_start");
         break;
       }
       case "registered":
@@ -246,27 +308,97 @@ export function createCampaignRunnerService(ctx: ServiceContext, deps: { campaig
           ),
         )
         .orderBy(asc(campaignLeads.updatedAt))
-        .limit(limit)
         .all();
+
+      const inboxUnread =
+        ctx.db
+          .select({ count: sql<number>`count(*)` })
+          .from(conversations)
+          .innerJoin(leads, eq(conversations.leadId, leads.id))
+          .where(
+            and(
+              gt(conversations.unreadCount, 0),
+              eq(leads.codexAccessBlocked, false),
+              inArray(leads.classification, ["business", "existing_client"]),
+              ne(conversations.status, "human"),
+            ),
+          )
+          .get()?.count ?? 0;
+
+      const actions: CampaignActionItem[] = [];
+      const blockedLeads: Array<{ leadId: string; companyName: string; reason: string }> = [];
+      const waitingHumanLeads: Array<{ leadId: string; companyName: string; conversationId: string | null }> = [];
+
+      for (const row of rows) {
+        const lead = ctx.db.select().from(leads).where(eq(leads.id, row.leadId)).get();
+        const stage = row.stage as CampaignStage;
+        const checkpoint = parseCheckpoint(row.checkpointJson);
+        const conversation = conversationForLead(row.leadId);
+
+        if (checkpoint?.blocked) {
+          blockedLeads.push({ leadId: row.leadId, companyName: lead?.companyName ?? "?", reason: checkpoint.blocked.reason });
+          continue;
+        }
+        if (conversation?.status === "human" || conversation?.assignedTo === "human") {
+          waitingHumanLeads.push({
+            leadId: row.leadId,
+            companyName: lead?.companyName ?? "?",
+            conversationId: conversation?.id ?? null,
+          });
+          continue;
+        }
+
+        let waitingOn: string | null = null;
+        if (stage === "outreach_sent") {
+          const lastOutbound = outboundMessages(row.leadId)
+            .filter((message) => message.status === "sent")
+            .sort((a, b) => b.createdAt - a.createdAt)[0];
+          if (lastOutbound) {
+            const replied = ctx.db
+              .select()
+              .from(messages)
+              .where(
+                and(
+                  eq(messages.leadId, row.leadId),
+                  eq(messages.direction, "inbound"),
+                  gt(messages.createdAt, lastOutbound.createdAt),
+                ),
+              )
+              .get();
+            if (!replied) waitingOn = "client_response";
+          }
+        } else if (stage === "pix_sent") {
+          waitingOn = "payment";
+        } else if (stage === "payment_reported" || stage === "handoff") {
+          waitingOn = "human";
+        }
+
+        actions.push({
+          campaignLeadId: row.id,
+          leadId: row.leadId,
+          companyName: lead?.companyName ?? "?",
+          phone: lead?.phoneE164 ?? lead?.whatsappId ?? null,
+          contactAuthorized: lead?.contactAuthorized ?? false,
+          stage,
+          nextStage: nextCampaignStage(stage),
+          waitingOn,
+          checkpoint,
+          action: CAMPAIGN_PLAYBOOK[stage],
+        });
+      }
 
       return {
         campaignId: input.campaignId,
-        remaining: rows.filter((row) => !isTerminalCampaignStage(row.stage as CampaignStage)).length,
-        actions: rows.map((row) => {
-          const lead = ctx.db.select().from(leads).where(eq(leads.id, row.leadId)).get();
-          const stage = row.stage as CampaignStage;
-          return {
-            campaignLeadId: row.id,
-            leadId: row.leadId,
-            companyName: lead?.companyName ?? "?",
-            phone: lead?.phoneE164 ?? lead?.whatsappId ?? null,
-            contactAuthorized: lead?.contactAuthorized ?? false,
-            stage,
-            nextStage: nextCampaignStage(stage),
-            checkpoint: parseCheckpoint(row.checkpointJson),
-            action: CAMPAIGN_PLAYBOOK[stage],
-          };
-        }),
+        // Mensagens recebidas têm prioridade sobre novas campanhas.
+        priority: inboxUnread > 0 ? "messages" : "campaign",
+        inboxUnread,
+        remaining: rows.length,
+        codexQueue: actions.length,
+        blocked: blockedLeads.length,
+        waitingHuman: waitingHumanLeads.length,
+        actions: actions.slice(0, limit),
+        blockedLeads: blockedLeads.slice(0, 20),
+        waitingHumanLeads: waitingHumanLeads.slice(0, 20),
       };
     },
 
@@ -283,6 +415,12 @@ export function createCampaignRunnerService(ctx: ServiceContext, deps: { campaig
         if (row.stage === input.stage) {
           return { advanced: false, campaignLead: row };
         }
+        const previous = parseCheckpoint(row.checkpointJson);
+        if (previous?.blocked) {
+          throw new BusinessRuleError("Lead bloqueado na campanha. Retome antes de avançar.", {
+            reason: previous.blocked.reason,
+          });
+        }
         if (!canAdvanceCampaign(row.stage as CampaignStage, input.stage)) {
           throw new BusinessRuleError("Transição de campanha inválida.", {
             from: row.stage,
@@ -290,17 +428,17 @@ export function createCampaignRunnerService(ctx: ServiceContext, deps: { campaig
             next: nextCampaignStage(row.stage as CampaignStage),
           });
         }
-        const missing = validateEvidence(input.leadId, input.stage);
+        const missing = validateEvidence(input.leadId, input.stage, row.createdAt);
         if (missing.length > 0) {
           throw new BusinessRuleError("Evidências ausentes para o checkpoint.", { stage: input.stage, missing });
         }
         const now = ctx.clock();
-        const previous = parseCheckpoint(row.checkpointJson);
         const checkpoint: CampaignCheckpoint = {
           stage: input.stage,
           evidence: input.evidence ?? {},
           note: input.note ?? null,
           updatedAt: now,
+          blocked: null,
           history: [...(previous?.history ?? []), { stage: input.stage, at: now }],
         };
         ctx.db
@@ -325,6 +463,61 @@ export function createCampaignRunnerService(ctx: ServiceContext, deps: { campaig
       });
     },
 
+    /** Bloqueia o lead na campanha (falta de dado, erro externo, revisão humana). */
+    blockLead(input: { campaignId: string; leadId: string; reason: string; actor?: string }) {
+      getCampaign(input.campaignId);
+      const row = getCampaignLead(input.campaignId, input.leadId);
+      const now = ctx.clock();
+      const checkpoint: CampaignCheckpoint = parseCheckpoint(row.checkpointJson) ?? {
+        stage: row.stage as CampaignStage,
+        evidence: {},
+        note: null,
+        updatedAt: now,
+        history: [],
+      };
+      checkpoint.blocked = { reason: input.reason, at: now, by: input.actor ?? "codex" };
+      checkpoint.updatedAt = now;
+      ctx.db
+        .update(campaignLeads)
+        .set({ checkpointJson: JSON.stringify(checkpoint), lastError: input.reason, updatedAt: now })
+        .where(eq(campaignLeads.id, row.id))
+        .run();
+      recordAudit(ctx, {
+        actor: input.actor ?? "codex",
+        action: "campaign.lead_blocked",
+        entityType: "campaign_lead",
+        entityId: row.id,
+        detail: { campaignId: input.campaignId, leadId: input.leadId, reason: input.reason },
+      });
+      return ctx.db.select().from(campaignLeads).where(eq(campaignLeads.id, row.id)).get()!;
+    },
+
+    /** Retoma um lead bloqueado, preservando o histórico. */
+    resumeLead(input: { campaignId: string; leadId: string; note?: string; actor?: string }) {
+      getCampaign(input.campaignId);
+      const row = getCampaignLead(input.campaignId, input.leadId);
+      const now = ctx.clock();
+      const checkpoint = parseCheckpoint(row.checkpointJson);
+      if (checkpoint) {
+        checkpoint.blocked = null;
+        checkpoint.updatedAt = now;
+        if (input.note) checkpoint.note = input.note;
+      }
+      ctx.db
+        .update(campaignLeads)
+        .set({ checkpointJson: checkpoint ? JSON.stringify(checkpoint) : row.checkpointJson, lastError: null, updatedAt: now })
+        .where(eq(campaignLeads.id, row.id))
+        .run();
+      recordAudit(ctx, {
+        actor: input.actor ?? "codex",
+        action: "campaign.lead_resumed",
+        entityType: "campaign_lead",
+        entityId: row.id,
+        detail: { campaignId: input.campaignId, leadId: input.leadId, note: input.note ?? null },
+      });
+      return ctx.db.select().from(campaignLeads).where(eq(campaignLeads.id, row.id)).get()!;
+    },
+
     progress(campaignId: string) {
       const campaign = getCampaign(campaignId);
       const rows = ctx.db.select().from(campaignLeads).where(eq(campaignLeads.campaignId, campaignId)).all();
@@ -332,6 +525,19 @@ export function createCampaignRunnerService(ctx: ServiceContext, deps: { campaig
       for (const row of rows) counts[row.stage] = (counts[row.stage] ?? 0) + 1;
       const won = counts.closed_won ?? 0;
       const lost = counts.closed_lost ?? 0;
+      const active = rows.filter((row) => !["closed_won", "closed_lost"].includes(row.stage));
+      const blockedLeads = active
+        .map((row) => ({ row, checkpoint: parseCheckpoint(row.checkpointJson) }))
+        .filter((entry) => entry.checkpoint?.blocked)
+        .map((entry) => ({
+          leadId: entry.row.leadId,
+          stage: entry.row.stage,
+          reason: entry.checkpoint!.blocked!.reason,
+        }));
+      const waitingHuman = active.filter((row) => {
+        const conversation = conversationForLead(row.leadId);
+        return conversation?.status === "human" || conversation?.assignedTo === "human";
+      }).length;
       return {
         campaign,
         goalLeads: campaign.goalLeads,
@@ -339,6 +545,9 @@ export function createCampaignRunnerService(ctx: ServiceContext, deps: { campaig
         active: rows.length - won - lost,
         won,
         lost,
+        blocked: blockedLeads.length,
+        blockedLeads: blockedLeads.slice(0, 20),
+        waitingHuman,
         counts,
       };
     },
@@ -355,6 +564,7 @@ export function createCampaignRunnerService(ctx: ServiceContext, deps: { campaig
             gt(conversations.unreadCount, 0),
             eq(leads.codexAccessBlocked, false),
             inArray(leads.classification, ["business", "existing_client"]),
+            ne(conversations.status, "human"),
           ),
         )
         .orderBy(desc(conversations.lastMessageAt))

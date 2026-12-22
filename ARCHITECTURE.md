@@ -169,6 +169,7 @@ negotiation_inbox → retomada das mensagens pendentes
 
 - Checkpoints são persistidos por lead (`campaign_leads.checkpoint_json`) e sobrevivem a reinícios.
 - O playbook tem 14 estágios; saltos e checkpoints sem evidência são recusados.
+- Evidência só vale se produzida após a entrada do lead na campanha; fila do Codex exclui atendimento humano e respeita bloqueios.
 - A meta de oportunidades não substitui consentimento individual de contato.
 
 ## Ambientes e isolamento de builds

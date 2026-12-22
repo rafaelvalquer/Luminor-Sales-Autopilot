@@ -2,7 +2,7 @@
 
 **Última atualização:** 2026-12-22 (revisão de escopo: PIX manual, sem gateway externo)
 **Fase atual:** P0–P3 concluídas; P4 parcial; P5 (núcleo) e P6 concluídas; núcleo de P9 implementado; P7/P15 em progresso (Brand Intelligence e Site Factory funcionais).
-**Qualidade:** `npm run typecheck` limpo; `npm test` com 25 arquivos e 174 testes passando.
+**Qualidade:** `npm run typecheck` limpo; `npm test` com 25 arquivos e 178 testes passando.
 
 ## Entregue
 
@@ -93,6 +93,7 @@
 - Ferramentas MCP: `campaign_playbook_get`, `campaign_start`, `campaign_add_leads`, `campaign_next_actions`, `campaign_checkpoint`, `campaign_progress`, `negotiation_inbox`.
 - `negotiation_inbox` agrega conversas comerciais não lidas com resumo, estágio do negócio, demo, pendência de transferência, últimas mensagens e próxima ação sugerida.
 - A meta de 30 oportunidades não autoriza contato: a autorização continua individual.
+- Consolidação: evidências precisam ter sido produzidas após a entrada do lead na campanha (nada de reutilizar artefatos antigos); contagem da fila é exata e independe da paginação; atendimentos humanos saem da fila do Codex; estados de espera por resposta/pagamento; bloqueio e retomada por lead; mensagens recebidas têm prioridade sobre novas campanhas; instruções PIX exigem auditoria de envio.
 
 ### P8 - Netlify (núcleo implementado)
 - Cliente da API Netlify: criação de site, consulta, listagem, deploy por digest (upload só do necessário), polling, rollback, domínio próprio e SSL.

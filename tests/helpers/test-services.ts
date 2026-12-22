@@ -1,5 +1,6 @@
 import { createServices, type Services } from "../../src/services/app.js";
 import type { DatabaseHandle } from "../../src/db/client.js";
+import type { Clock } from "../../src/core/clock.js";
 import type { ProspectingSource } from "../../src/integrations/prospecting/source.js";
 import type { HostingProvider } from "../../src/integrations/netlify/hosting.js";
 import type { BuildCommandRunner, SiteFactoryConfig } from "../../src/services/site-factory.js";
@@ -13,6 +14,7 @@ export interface TestServices {
 
 export interface TestServicesOptions {
   pixKey?: string;
+  clock?: Clock;
   prospectingSources?: ProspectingSource[];
   websiteFetch?: typeof fetch;
   siteFactory?: { config?: Partial<SiteFactoryConfig>; runner?: BuildCommandRunner };
@@ -23,6 +25,7 @@ export function createTestServices(overrides: TestServicesOptions = {}): TestSer
   const handle = createTestDatabase();
   const services = createServices({
     db: handle.db,
+    ...(overrides.clock ? { clock: overrides.clock } : {}),
     pixKeyType: "PHONE",
     pixKey: overrides.pixKey ?? "+5511999999999",
     ...(overrides.prospectingSources ? { prospectingSources: overrides.prospectingSources } : {}),

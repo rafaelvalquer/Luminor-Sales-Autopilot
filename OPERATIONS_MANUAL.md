@@ -194,8 +194,9 @@ Reconexão é automática com backoff. Falha de autenticação exige novo QR. Gr
 - `prospect_search` + `prospect_register` + `campaign_add_leads`: pesquisa e vincula leads.
 - `campaign_next_actions`: o que fazer agora por lead (retomada após interrupção).
 - `campaign_checkpoint`: avança somente com evidência real no banco.
-- `campaign_progress`: meta, ativos, ganhos e perdidos.
-- `negotiation_inbox`: "verifique as mensagens pendentes e continue as negociações".
+- `campaign_progress`: meta, ativos, ganhos, perdidos, bloqueados e aguardando humano.
+- `campaign_block_lead` / `campaign_resume_lead`: bloqueio e retomada por lead.
+- `negotiation_inbox`: "verifique as mensagens pendentes e continue as negociações" (exclui atendimento humano).
 - A meta de 30 oportunidades **não** autoriza contato: consentimento é individual.
 
 ## Banco de dados e backups
