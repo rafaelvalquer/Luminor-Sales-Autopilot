@@ -85,6 +85,13 @@ Demonstrações comerciais (antes do fechamento) são publicadas como preview n�
 
 - A autorização do Rafael para prospectar **não substitui** a autorização do destinatário.
 - Nenhuma abordagem sem canal de WhatsApp validado e autorização de contato registrada.
+- A autorização **operacional** do Rafael (Codex agir sem aprovar cada mensagem) é persistente e
+  separada da autorização do destinatário, da elegibilidade do lead, de bloqueios e do estado da
+  conversa. Ela é concedida/revogada por ação administrativa e vale entre campanhas.
+- O primeiro contato comercial pode ser iniciado pelo Codex: cria a conversa no CRM se não existir,
+  enfileira a mensagem individual e o worker do gateway enfileirado → enviado → entregue/lido.
+  Não depende de mensagem recebida, histórico anterior ou intervenção do Rafael na conversa.
+- Enfileirar não é enviar. Só o identificador externo do provedor comprova envio.
 - A meta de campanha ("busque 30 clientes") é de **conversas comerciais estabelecidas**, não de
   empresas encontradas, telefones, mensagens enviadas, entregues ou lidas.
 - Só conta como contato real: empresa real + WhatsApp válido + autorização + mensagem enviada +

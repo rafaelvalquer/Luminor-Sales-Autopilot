@@ -21,6 +21,8 @@ A tag `v1.0.0-rc.1` ainda **não** foi criada: ver `RELEASE_CHECKLIST.md`.
 - Relatório de campanha separando prospecção, contato, conversa, negociação e venda.
 - Validação real de WhatsApp por worker com histórico, estados de contato e ack de entrega/leitura.
 - Cliente MCP local para status do gateway e geração da página de conexão (QR).
+- Primeiro contato comercial iniciado pelo Codex (`conversation_start_outreach`) sem depender de mensagem recebida ou histórico.
+- Autorização operacional persistente do Rafael (`outreach.autonomy`) separada da autorização do destinatário.
 - Gateway WhatsApp com ingestão, outbox, lease/heartbeat, reconciliação de envios incertos.
 - Brand Intelligence versionada com origem, evidência e confiança por fato.
 - Prospecção OpenStreetMap/Overpass e adaptador Google Places; análise de presença digital com SSRF básico.

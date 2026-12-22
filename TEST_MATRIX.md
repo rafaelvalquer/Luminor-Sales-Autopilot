@@ -1,7 +1,7 @@
 # TEST_MATRIX.md
 
 **Execução:** `npm test` (Vitest) e `npm run typecheck`.
-**Último resultado:** 32 arquivos, 238 testes, todos passando (2026-12-22).
+**Último resultado:** 32 arquivos, 244 testes, todos passando (2026-12-22).
 
 ## Testes automatizados
 
@@ -15,7 +15,7 @@
 | `tests/unit/opt-out.test.ts` | Segurança | Detecção de opt-out sem confundir recusa comercial | ✅ |
 | `tests/unit/phone.test.ts` | Unitário | Normalização E.164 BR e rejeição de inválidos | ✅ |
 | `tests/integration/leads.test.ts` | Integração | Deduplicação, consentimento, DNC definitivo, transições, score persistido | ✅ |
-| `tests/integration/conversations.test.ts` | Integração | Inbound sanitizado, dedupe, opt-out automático, bloqueio de envio, outbox, handoff e retorno ao Codex, paginação de não lidas, cancelamento de envios pendentes | ✅ |
+| `tests/integration/conversations.test.ts` | Integração | Inbound sanitizado, dedupe, opt-out automático, bloqueio de envio, outbox, handoff e retorno ao Codex, paginação de não lidas, cancelamento de envios pendentes, primeiro contato outbound (cria conversa, enfileira, idempotência, autonomia operacional, limites, bloqueios) | ✅ |
 | `tests/integration/tasks.test.ts` | Integração | Dedupe, claim atômico, retry/backoff, dead letter, dueAt, lease, heartbeat, recuperação de abandonadas, propriedade por token, worker antigo, cancelamento concorrente | ✅ |
 | `tests/integration/payments.test.ts` | Integração | Condições/PIX, instruções idempotentes, pagamento informado → handoff, sem confirmação automática, confirmação/rejeição administrativa autorizada, entrada+saldo, bloqueio sem aprovação, domínio/HTTPS na publicação e entrega | ✅ |
 | `tests/integration/mcp.test.ts` | Integração | Ferramentas expostas, ausência de ferramentas de confirmação/admin, chamadas reais em memória, erro estruturado | ✅ |
@@ -60,6 +60,7 @@
 | Consulta real Overpass/Google Places | Rede e chave Google (opcional) | Pendente (adaptadores prontos e testados com HTTP injetado) |
 | Sessão real do WhatsApp (QR, recebimento, envio, comprovante) | Celular do Rafael + Chromium no Windows | QR autenticado em 2026-12-22 (sessão conectada); envio/recebimento com contatos autorizados pendente |
 | Campanha real de 30 conversas estabelecidas | Sessão WhatsApp + autorizações de contato + oportunidades reais | Pendente: código e testes prontos; nenhuma conversa real declarada |
+| Primeiro envio real de abordagem ao aparelho destinatário | Número de teste autorizado + sessão WhatsApp | Pendente: sessão conectada; nenhum número de teste autorizado disponível no ambiente |
 | Entrega/leitura real (ack) | Sessão WhatsApp real | Pendente: implementado no adaptador e testado com canal fake |
 | Recebimento PIX real e conferência bancária | Chave PIX já configurada localmente + operação do Rafael | Pendente de operação real |
 | Deploy real Netlify (demo) | Token Netlify | ✅ Homologado em 2026-12-22: `https://luminor-homolog-site-barbearia-exemplo-77d460.netlify.app` — HTTP 200, noindex, ambiente demo; produção recusada para artefato demo. Token deve ser rotacionado (exposto em conversa). |

@@ -2,7 +2,7 @@
 
 **Última atualização:** 2026-12-22 (prospecção ativa, funil de contatos reais e meta de conversas)
 **Fase atual:** P0–P3 concluídas; P4 parcial; P5 (núcleo) e P6 concluídas; núcleo de P9 implementado; P7/P15 em progresso (Brand Intelligence e Site Factory funcionais); P11/P13 com campanha orientada a conversas.
-**Qualidade:** `npm run typecheck` limpo; `npm test` com 32 arquivos e 238 testes passando; dashboard compila com `npm run build` em `dashboard/`.
+**Qualidade:** `npm run typecheck` limpo; `npm test` com 32 arquivos e 244 testes passando; dashboard compila com `npm run build` em `dashboard/`.
 
 ## Entregue
 
@@ -125,6 +125,27 @@
 - Ferramentas MCP novas: `campaign_control`, `campaign_next_batch`, `campaign_report`, `campaign_sync`, `campaign_record_response`, `campaign_set_goal`, `whatsapp_validate_number`, `whatsapp_contact_state`, `whatsapp_check_history`.
 - Migração aditiva `0001_fair_starjammers.sql`, preservando dados e mapeando estágios legados.
 - **Pendente de homologação real:** atingir 30 conversas reais depende de sessão do WhatsApp, contatos autorizados e operação do Rafael. Nenhuma conversa real foi declarada.
+
+### Primeiro contato comercial iniciado pelo Codex (correção 2026-12-22)
+- **Investigação do banco real:** 28 leads registrados, 0 campanhas, 0 vínculos de campanha, 0 conversas,
+  0 mensagens, 0 tarefas, 0 autorizações de contato e 0 pagamentos. A prospecção parou no cadastro
+  de leads; nada foi enfileirado ou enviado.
+- **Causa estrutural:** não existia ferramenta MCP para criar conversa nem para iniciar o primeiro
+  contato outbound. `message_queue_reply` só funcionava se a conversa já existisse (normalmente por
+  mensagem recebida). Além disso, nenhum lead tinha autorização do destinatário registrada.
+- **Canal:** a sessão do WhatsApp estava conectada. Dos 5 telefones do lote com número, a verificação
+  real do provedor retornou sem WhatsApp para todos; não há canal comercial válido nesse lote.
+- **Implementado:** `conversation_start_outreach` (cria a conversa se necessário, valida DNC,
+  classificação, autorização do destinatário, WhatsApp validado e duplicidade; enfileira a mensagem
+  individual para o worker) e autorização operacional persistente do Rafael
+  (`outreach.autonomy`, com limites por hora/dia, concedida/revogada por API administrativa e
+  consultável por MCP). Enfileirado não é enviado: o worker registra identificador externo.
+- **Testes:** primeiro envio sem histórico inbound, idempotência após reinício, bloqueio sem
+  autorização/WhatsApp validado/número inválido/DNC, recusa de duplicidade e de envio incerto,
+  campanha avançando para aguardando após o envio real pelo worker fake, entrega/leitura.
+- **Pendente de homologação real:** o primeiro envio efetivo ao aparelho de um destinatário de teste
+  autorizado. A sessão está conectada, mas não há número de teste autorizado disponível no ambiente;
+  nenhum envio real foi declarado sem essa evidência.
 
 ### P8 - Netlify (núcleo implementado)
 - Cliente da API Netlify: criação de site, consulta, listagem, deploy por digest (upload só do necessário), polling, rollback, domínio próprio e SSL.

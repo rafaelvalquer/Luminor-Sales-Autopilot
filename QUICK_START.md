@@ -65,15 +65,32 @@ O Codex usa as ferramentas MCP e os checkpoints persistentes. O painel é opcion
 ### O que o Codex faz em "Busque 30 clientes"
 
 1. Garante os serviços locais e, se necessário, pede a conexão do WhatsApp (QR).
-2. Pesquisa empresas em lotes controlados, deduplica e prioriza sem site/presença fraca.
-3. Valida o número comercial no WhatsApp (existir conta não é autorização nem conversa).
-4. Registra a autorização do destinatário quando houver.
-5. Analisa a identidade visual, cria/valida/publica a demonstração.
-6. Envia abordagem individual e passa a processar respostas.
-7. Só conta cliente quando há resposta humana relevante e conversa estabelecida.
-8. Continua até a meta ou até um limite operacional legítimo (duração, volume, tentativas),
-   apresentando o resultado parcial.
-9. Conduz negociações, envia PIX e transfere para o Rafael quando o pagamento for informado.
+2. Confere a autorização operacional persistente (`outreach_autonomy_status`).
+3. Pesquisa empresas em lotes controlados, deduplica e prioriza sem site/presença fraca.
+4. Valida o número comercial no WhatsApp (existir conta não é autorização nem conversa).
+5. Registra a autorização do destinatário quando houver.
+6. Analisa a identidade visual, cria/valida/publica a demonstração.
+7. Envia a primeira abordagem individual com `conversation_start_outreach` (cria a conversa se não
+   existir e enfileira a mensagem; o worker envia pelo gateway).
+8. Passa a processar respostas.
+9. Só conta cliente quando há resposta humana relevante e conversa estabelecida.
+10. Continua até a meta ou até um limite operacional legítimo (duração, volume, tentativas),
+    apresentando o resultado parcial.
+11. Conduz negociações, envia PIX e transfere para o Rafael quando o pagamento for informado.
+
+### Autorização operacional do Codex (uma vez)
+
+A autonomia operacional é persistente e separada da autorização do destinatário. Sem ela, o Codex
+não inicia abordagens. Com `x-admin-token` configurado:
+
+```powershell
+Invoke-RestMethod -Method Put -Uri http://127.0.0.1:4780/internal/admin/outreach/autonomy `
+  -Headers @{ "x-admin-token" = $env:LUMINOR_ADMIN_TOKEN; "content-type" = "application/json" } `
+  -Body '{"enabled":true,"maxPerHour":10,"maxPerDay":50}'
+```
+
+Revogar é o mesmo endpoint com `{"enabled":false}`. A autorização do destinatário continua sendo
+registrada por lead (`lead_set_contact_authorization`) e nunca é inferida apenas de um telefone público.
 
 O dashboard (Campanhas) mostra meta, estabelecidas, restantes, aguardando, recusadas, inválidas,
 descartadas, limites, taxas e receita. Números encontrados, mensagens enviadas/entregues/lidas e

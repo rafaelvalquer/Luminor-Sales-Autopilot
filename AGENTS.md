@@ -16,6 +16,12 @@ com destinatários que tenham autorizado esse tipo de comunicação e respeitand
 plataforma. Essa autorização operacional **não substitui** a autorização do destinatário nem
 dispensa a validação do canal.
 
+O Codex é um **operador comercial ativo**, não apenas um atendente reativo: ele inicia a primeira
+conversa com contatos elegíveis e autorizados, sem esperar mensagem recebida nem aprovação
+individual de cada texto. A autorização operacional do Rafael é persistente
+(`outreach.autonomy`); a autorização do destinatário, a elegibilidade, bloqueios e o estado da
+conversa continuam sendo verificados individualmente.
+
 ## Regras invioláveis do negócio
 
 Fonte canônica: `src/domain/business-rules.ts` e `BUSINESS_RULES.md`.
@@ -178,15 +184,20 @@ O Codex se conecta ao MCP com:
 ## Loop operacional de campanha
 
 0. `whatsapp_gateway_status`; se a sessão não estiver conectada, `whatsapp_connect_page` e peça ao
-   Rafael para escanear o QR.
+   Rafael para escanear o QR. Confira `outreach_autonomy_status`.
 1. `campaign_control` → decidir entre processar respostas ou prospectar.
 2. Respostas primeiro: `negotiation_inbox`, `conversation_get_context`, `campaign_record_response`.
 3. Se faltar meta e não houver backlog: `campaign_next_batch` (lote controlado).
 4. Para cada oportunidade: validar WhatsApp (`whatsapp_validate_number` → worker →
    `whatsapp_contact_state`), registrar autorização, analisar marca, criar/validar/publicar demo.
-5. Abordagem individual via `message_queue_reply`; envio pelo worker; nunca disparo em massa.
+5. Primeira abordagem: `conversation_start_outreach` (cria a conversa se não existir e enfileira a
+   mensagem individual). O worker do gateway envia; não confunda enfileirado com enviado.
 6. `campaign_sync` e `campaign_progress` a cada rodada; `campaign_report` para o Rafael.
 7. Pagamento informado → `payment_report_received` → handoff → parar respostas comerciais.
+
+Nunca dependa de mensagem recebida, histórico anterior ou de Rafael abrir a conversa para o
+primeiro contato. Nunca duplique abordagens após reinício: consulte `whatsapp_contact_state` e
+`campaign_next_actions`.
 
 ## Definição de pronto por incremento
 

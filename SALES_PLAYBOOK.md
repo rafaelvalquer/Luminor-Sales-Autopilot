@@ -36,6 +36,11 @@ adapte ao contexto do cliente, mantendo regras e honestidade.
 O Rafael autorizou iniciar conversas comerciais em nome da Luminor com destinatários que autorizarem
 esse tipo de comunicação. A autorização do Rafael não substitui a do destinatário.
 
+O Codex **não é apenas um atendente**: ele pode dar o primeiro passo. A primeira mensagem é iniciada
+com `conversation_start_outreach`, que cria a conversa no CRM se ainda não existir e enfileira o
+texto individual para o worker do gateway. Não é necessário que o cliente escreva primeiro, que
+exista histórico ou que Rafael abra a conversa.
+
 Sequência obrigatória antes de abordar:
 
 1. Empresa pesquisada e qualificada (dados reais, sem invenção).
@@ -43,12 +48,14 @@ Sequência obrigatória antes de abordar:
 3. Autorização de contato registrada com origem.
 4. Identidade visual analisada com fontes.
 5. Site demonstrativo criado, testado e publicado como demo não indexável.
-6. Abordagem individual enviada.
+6. Abordagem individual enfileirada e confirmada como enviada pelo provedor.
 
 - "Busque 30 clientes" significa **30 conversas estabelecidas**, não 30 empresas ou 30 mensagens.
 - Não desenvolva site completo para número inválido ou sem possibilidade de comunicação.
 - Não repita contato com quem já foi prospectado na mesma campanha nem insista após recusa.
 - Respeite limites de volume, duração e tentativas; nada de contornar bloqueios ou anti-spam.
+- Enfileirado ≠ enviado. Só o identificador externo do provedor comprova o envio.
+- Após reinício, consulte o estado antes de abordar: nunca duplique.
 
 ## Abordagem individual
 
