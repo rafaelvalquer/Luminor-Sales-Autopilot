@@ -6,25 +6,57 @@ interface Props {
 }
 
 const { site } = Astro.props;
+const variant = site.layout.variants.cta ?? "band";
 const href = whatsappHref(site, `Olá! Quero saber mais sobre os serviços da ${site.brand.companyName.value}.`);
 ---
 
-<section class="section">
-  <div class="wrap overflow-hidden rounded-[2rem] bg-[var(--brand-primary)] px-6 py-14 text-center text-white md:px-16">
-    <p class="eyebrow opacity-70">Fale com a gente</p>
-    <h2 class="mx-auto mt-3 max-w-2xl text-3xl font-bold md:text-4xl">
-      Pronto para dar o próximo passo?
-    </h2>
-    <p class="mx-auto mt-4 max-w-xl text-base opacity-80">
-      Chame no WhatsApp e receba um atendimento direto, sem formulário complicado.
-    </p>
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener"
-      class="mt-8 inline-flex rounded-full bg-white px-6 py-3 font-semibold text-[var(--brand-primary)]"
-    >
-      Conversar no WhatsApp
-    </a>
-  </div>
-</section>
+{
+  variant === "band" && (
+    <section class="section">
+      <div class="wrap overflow-hidden rounded-[2rem] bg-[var(--brand-primary)] px-6 py-14 text-center text-white md:px-16">
+        <p class="eyebrow opacity-70">Fale com a gente</p>
+        <h2 class="mx-auto mt-3 max-w-2xl text-3xl font-bold md:text-4xl">Pronto para dar o próximo passo?</h2>
+        <p class="mx-auto mt-4 max-w-xl text-base opacity-80">
+          Chame no WhatsApp e receba um atendimento direto, sem formulário complicado.
+        </p>
+        <a href={href} target="_blank" rel="noopener" class="mt-8 inline-flex rounded-full bg-white px-6 py-3 font-semibold text-[var(--brand-primary)]">
+          Conversar no WhatsApp
+        </a>
+      </div>
+    </section>
+  )
+}
+
+{
+  variant === "card" && (
+    <section class="section">
+      <div class="wrap">
+        <div class="mx-auto max-w-3xl rounded-[2rem] border border-[var(--brand-primary)]/20 bg-[var(--brand-primary)]/5 px-8 py-12 text-center">
+          <h2 class="text-3xl font-bold">Vamos tirar sua ideia do papel?</h2>
+          <p class="mx-auto mt-3 max-w-lg text-sm opacity-75">
+            Atendimento próximo, sem enrolação. Responda em poucos minutos pelo WhatsApp.
+          </p>
+          <a href={href} target="_blank" rel="noopener" class="mt-6 inline-flex rounded-full bg-[var(--brand-primary)] px-6 py-3 font-semibold text-white">
+            Falar agora
+          </a>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+{
+  variant === "split" && (
+    <section class="section">
+      <div class="wrap flex flex-col items-start justify-between gap-6 rounded-3xl border border-black/10 px-6 py-10 md:flex-row md:items-center md:px-10">
+        <div>
+          <p class="eyebrow text-[var(--brand-primary)]">Atendimento</p>
+          <h2 class="mt-2 text-2xl font-bold md:text-3xl">Prefere conversar direto? Chame no WhatsApp.</h2>
+        </div>
+        <a href={href} target="_blank" rel="noopener" class="shrink-0 rounded-full bg-[var(--brand-primary)] px-6 py-3 font-semibold text-white">
+          Iniciar conversa
+        </a>
+      </div>
+    </section>
+  )
+}

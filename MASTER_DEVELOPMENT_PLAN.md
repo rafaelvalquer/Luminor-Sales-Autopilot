@@ -89,12 +89,15 @@ Endurecimento, permissões, cofre local de segredos, backup/restauração testad
 **Saída:** teste de restauração documentado.
 
 ### P15 — Biblioteca completa de sites
-10 famílias e 50+ componentes finalizados, acessibilidade, performance, SEO técnico.
-**Saída:** catálogo de templates testado.
+10 famílias e 50+ variações de componentes, acessibilidade, performance, SEO técnico, 10 sites de
+referência com screenshots desktop/mobile.
+**Saída:** biblioteca validada por build real e checagem responsiva em 360/768/1440.
 
 ### P16 — Testes ponta a ponta e qualidade
-Playwright, Lighthouse, testes de contrato, matriz completa, dados de teste realistas.
-**Saída:** `TEST_MATRIX.md` completo com evidências automatizadas.
+Playwright para responsividade e screenshots, Lighthouse para performance/acessibilidade/SEO,
+testes de contrato, matriz completa, dados de teste realistas.
+**Saída:** `TEST_MATRIX.md` completo com evidências automatizadas. Playwright já integrado;
+Lighthouse pendente.
 
 ### P17 — Instalador e manuais
 Instalador PowerShell, configuração guiada, manuais de instalação e operação.

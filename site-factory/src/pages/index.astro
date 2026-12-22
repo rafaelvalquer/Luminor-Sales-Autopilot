@@ -2,13 +2,16 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 import Header from "../components/Header.astro";
 import Hero from "../components/Hero.astro";
+import StatsSection from "../components/StatsSection.astro";
 import ServicesSection from "../components/ServicesSection.astro";
 import AboutSection from "../components/AboutSection.astro";
 import DifferentiatorsSection from "../components/DifferentiatorsSection.astro";
+import PortfolioSection from "../components/PortfolioSection.astro";
 import GallerySection from "../components/GallerySection.astro";
 import TestimonialsSection from "../components/TestimonialsSection.astro";
 import HoursSection from "../components/HoursSection.astro";
 import LocationSection from "../components/LocationSection.astro";
+import FaqSection from "../components/FaqSection.astro";
 import CtaSection from "../components/CtaSection.astro";
 import ContactSection from "../components/ContactSection.astro";
 import Footer from "../components/Footer.astro";
@@ -19,13 +22,16 @@ const site = loadSite();
 
 const sectionComponents = {
   hero: Hero,
+  stats: StatsSection,
   services: ServicesSection,
   about: AboutSection,
   differentiators: DifferentiatorsSection,
+  portfolio: PortfolioSection,
   gallery: GallerySection,
   testimonials: TestimonialsSection,
   hours: HoursSection,
   location: LocationSection,
+  faq: FaqSection,
   cta: CtaSection,
   contact: ContactSection,
 } as const;

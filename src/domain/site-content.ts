@@ -29,6 +29,23 @@ export const siteContentSchema = z.object({
     .max(40)
     .default([]),
   differentiators: z.array(z.string().min(2).max(200)).max(20).default([]),
+  stats: z
+    .array(z.object({ label: z.string().min(1).max(60), value: z.string().min(1).max(40) }))
+    .max(8)
+    .default([]),
+  portfolio: z
+    .array(
+      z.object({
+        title: z.string().min(1).max(120),
+        description: z.string().max(500).optional(),
+      }),
+    )
+    .max(24)
+    .default([]),
+  faq: z
+    .array(z.object({ question: z.string().min(3).max(300), answer: z.string().min(3).max(2_000) }))
+    .max(20)
+    .default([]),
   gallery: z
     .array(
       z.object({

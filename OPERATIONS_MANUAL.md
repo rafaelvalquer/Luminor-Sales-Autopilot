@@ -162,6 +162,8 @@ cd ..
 - A validação pós-build reprova ambiente divergente, robôs incorretos, canonical ausente em produção,
   links internos quebrados e vazamento de segredos.
 - Builds são serializados por processo e por lock de arquivo entre processos; artefatos antigos nunca são sobrescritos.
+- `npm run site:references` gera os 10 sites de referência (um por família) em `sites-out/reference/` com manifesto.
+- `npm run site:screenshots` captura desktop/mobile e valida overflow em 360/768/1440 (Playwright + Chrome instalado).
 
 ## Prospecção de leads
 

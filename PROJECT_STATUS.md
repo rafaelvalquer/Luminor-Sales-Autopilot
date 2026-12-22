@@ -2,7 +2,7 @@
 
 **Última atualização:** 2026-12-22 (revisão de escopo: PIX manual, sem gateway externo)
 **Fase atual:** P0–P3 concluídas; P4 parcial; P5 (núcleo) e P6 concluídas; núcleo de P9 implementado; P7/P15 em progresso (Brand Intelligence e Site Factory funcionais).
-**Qualidade:** `npm run typecheck` limpo; `npm test` com 25 arquivos e 178 testes passando.
+**Qualidade:** `npm run typecheck` limpo; `npm test` com 26 arquivos e 182 testes passando.
 
 ## Entregue
 
@@ -77,6 +77,14 @@
 - Concorrência protegida dentro do processo e entre processos por lock de arquivo com recuperação de lock órfão.
 - Idempotência por conteúdo + marca + ambiente; falhas registradas sem sobrescrever artefatos anteriores.
 - Limpeza controlada da pasta pública temporária; metadados do build preservados para auditoria.
+
+### P15 - Biblioteca visual ampliada e sites de referência
+- 51 variações visuais distintas em 16 grupos de componentes (header, hero, serviços, galeria, sobre, depoimentos, CTA, contato, rodapé, localização, horários, diferenciais, portfólio, métricas, FAQ e botão WhatsApp).
+- As 10 famílias foram preservadas; cada uma usa uma combinação própria de seções e variantes.
+- `npm run site:references`: gera os 10 sites de referência com build Astro real (um por família).
+- `npm run site:screenshots`: captura desktop/mobile e verifica overflow em 360/768/1440 com Playwright usando o Chrome instalado.
+- Resultado registrado: 10/10 builds, 0 overflow, 0 erros de console; manifesto e relatório em `sites-out/reference/`.
+- Lighthouse e auditoria de acessibilidade ainda pendentes (P16).
 
 ### Correções do WhatsApp e privacidade de contatos
 - Envio com estados consistentes: falha temporária mantém a mensagem na fila; definitiva encerra; incerta vira `unknown` e exige reconciliação (nunca reenvia sozinho).

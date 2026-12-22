@@ -6,44 +6,111 @@ interface Props {
 }
 
 const { site } = Astro.props;
+const variant = site.layout.variants.footer ?? "columns";
 const year = new Date().getFullYear();
 const social = site.brand.social;
+const hours = site.content.hours.length > 0 ? site.content.hours : site.brand.openingHours;
 ---
 
-<footer class="border-t border-black/10 py-12">
-  <div class="wrap grid gap-8 md:grid-cols-3">
-    <div>
-      <p class="font-heading text-xl font-semibold">{site.brand.companyName.value}</p>
-      <p class="mt-2 max-w-xs text-sm opacity-70">{site.brand.segment.value}</p>
-      {site.brand.address && <p class="mt-3 text-sm opacity-70">{site.brand.address.value}</p>}
-    </div>
+{
+  variant === "columns" && (
+    <footer class="border-t border-black/10 py-12">
+      <div class="wrap grid gap-8 md:grid-cols-3">
+        <div>
+          <p class="font-heading text-xl font-semibold">{site.brand.companyName.value}</p>
+          <p class="mt-2 max-w-xs text-sm opacity-70">{site.brand.segment.value}</p>
+          {site.brand.address && <p class="mt-3 text-sm opacity-70">{site.brand.address.value}</p>}
+        </div>
+        <div class="text-sm">
+          <p class="font-semibold">Contato</p>
+          <ul class="mt-3 space-y-2 opacity-75">
+            <li><a href={whatsappHref(site)} target="_blank" rel="noopener">WhatsApp</a></li>
+            {social.instagram && <li><a href={social.instagram} target="_blank" rel="noopener">Instagram</a></li>}
+            {social.facebook && <li><a href={social.facebook} target="_blank" rel="noopener">Facebook</a></li>}
+            {site.content.contact.email && <li><a href={`mailto:${site.content.contact.email}`}>{site.content.contact.email}</a></li>}
+          </ul>
+        </div>
+        <div class="text-sm opacity-70">
+          <p class="font-semibold">Horário</p>
+          <ul class="mt-3 space-y-1">
+            {hours.slice(0, 4).map((item) => <li>{item.label}: {item.value}</li>)}
+          </ul>
+        </div>
+      </div>
+      <div class="wrap mt-10 border-t border-black/10 pt-6 text-xs opacity-60">
+        <p>© {year} {site.brand.companyName.value}. Todos os direitos reservados.</p>
+        {site.demo && (
+          <p class="mt-2 font-medium">
+            Demonstração comercial não oficial, criada pela Luminor Software. Não representa o site definitivo da empresa.
+          </p>
+        )}
+      </div>
+    </footer>
+  )
+}
 
-    <div class="text-sm">
-      <p class="font-semibold">Contato</p>
-      <ul class="mt-3 space-y-2 opacity-75">
-        <li><a href={whatsappHref(site)} target="_blank" rel="noopener">WhatsApp</a></li>
-        {social.instagram && <li><a href={social.instagram} target="_blank" rel="noopener">Instagram</a></li>}
-        {social.facebook && <li><a href={social.facebook} target="_blank" rel="noopener">Facebook</a></li>}
-        {site.content.contact.email && <li><a href={`mailto:${site.content.contact.email}`}>{site.content.contact.email}</a></li>}
-      </ul>
-    </div>
+{
+  variant === "minimal" && (
+    <footer class="border-t border-black/10 py-8">
+      <div class="wrap flex flex-col items-center justify-between gap-3 text-sm md:flex-row">
+        <p class="font-heading font-semibold">{site.brand.companyName.value}</p>
+        <div class="flex items-center gap-4 opacity-70">
+          <a href={whatsappHref(site)} target="_blank" rel="noopener">WhatsApp</a>
+          {social.instagram && <a href={social.instagram} target="_blank" rel="noopener">Instagram</a>}
+          <span>© {year}</span>
+        </div>
+      </div>
+      {site.demo && <p class="wrap mt-3 text-xs opacity-60">Demonstração comercial não oficial criada pela Luminor Software.</p>}
+    </footer>
+  )
+}
 
-    <div class="text-sm opacity-70">
-      <p class="font-semibold">Horário</p>
-      <ul class="mt-3 space-y-1">
-        {(site.content.hours.length > 0 ? site.content.hours : site.brand.openingHours).slice(0, 4).map((item) => (
-          <li>{item.label}: {item.value}</li>
-        ))}
-      </ul>
-    </div>
-  </div>
+{
+  variant === "brand" && (
+    <footer class="border-t border-black/10 bg-[var(--brand-primary)] py-14 text-white">
+      <div class="wrap">
+        <p class="font-heading text-4xl font-bold md:text-6xl">{site.brand.companyName.value}</p>
+        <div class="mt-8 grid gap-6 text-sm md:grid-cols-3">
+          <div>
+            <p class="font-semibold">Contato</p>
+            <ul class="mt-2 space-y-1 opacity-80">
+              <li><a href={whatsappHref(site)} target="_blank" rel="noopener">WhatsApp</a></li>
+              {social.instagram && <li><a href={social.instagram} target="_blank" rel="noopener">Instagram</a></li>}
+              {site.content.contact.email && <li>{site.content.contact.email}</li>}
+            </ul>
+          </div>
+          <div>
+            <p class="font-semibold">Endereço</p>
+            <p class="mt-2 opacity-80">{site.content.location?.addressLine ?? site.brand.address?.value ?? "-"}</p>
+            <p class="opacity-80">{site.content.location?.city ?? ""}</p>
+          </div>
+          <div>
+            <p class="font-semibold">Horário</p>
+            <ul class="mt-2 space-y-1 opacity-80">
+              {hours.slice(0, 3).map((item) => <li>{item.label}: {item.value}</li>)}
+            </ul>
+          </div>
+        </div>
+        <div class="mt-10 border-t border-white/20 pt-5 text-xs opacity-70">
+          <p>© {year} {site.brand.companyName.value}.</p>
+          {site.demo && <p class="mt-1">Demonstração comercial não oficial, criada pela Luminor Software. Não representa o site definitivo da empresa.</p>}
+        </div>
+      </div>
+    </footer>
+  )
+}
 
-  <div class="wrap mt-10 border-t border-black/10 pt-6 text-xs opacity-60">
-    <p>© {year} {site.brand.companyName.value}. Todos os direitos reservados.</p>
-    {site.demo && (
-      <p class="mt-2 font-medium">
-        Demonstração comercial não oficial, criada pela Luminor Software. Não representa o site definitivo da empresa.
-      </p>
-    )}
-  </div>
-</footer>
+{
+  variant === "compact" && (
+    <footer class="border-t border-black/10 py-6 text-sm">
+      <div class="wrap flex flex-wrap items-center justify-between gap-3">
+        <p>© {year} {site.brand.companyName.value}</p>
+        <div class="flex gap-4 opacity-70">
+          <a href={whatsappHref(site)} target="_blank" rel="noopener">WhatsApp</a>
+          {site.content.contact.email && <a href={`mailto:${site.content.contact.email}`}>E-mail</a>}
+        </div>
+      </div>
+      {site.demo && <p class="wrap mt-2 text-xs opacity-60">Demonstração comercial não oficial - Luminor Software.</p>}
+    </footer>
+  )
+}

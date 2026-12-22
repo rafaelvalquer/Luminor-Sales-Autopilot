@@ -7,23 +7,55 @@ interface Props {
 }
 
 const { site } = Astro.props;
+const variant = site.layout.variants.about ?? "columns";
 const about = site.content.about;
+const image = site.media.gallery[0];
 ---
 
 {
   about && (
     <section id="sobre" class="section">
-      <div class="wrap grid items-start gap-10 md:grid-cols-[1fr_1.2fr]">
-        <SectionHeading eyebrow="Sobre" title={about.title} />
-        <div class="prose-brand space-y-4 text-base opacity-85">
-          {about.paragraphs.map((paragraph) => <p>{paragraph}</p>)}
-          {site.brand.positioning && (
-            <p class="border-l-4 border-[var(--brand-primary)] pl-4 font-medium italic">
-              {site.brand.positioning.value}
-            </p>
-          )}
+      {variant === "columns" && (
+        <div class="wrap grid items-start gap-10 md:grid-cols-[1fr_1.2fr]">
+          <SectionHeading eyebrow="Sobre" title={about.title} />
+          <div class="prose-brand space-y-4 text-base opacity-85">
+            {about.paragraphs.map((paragraph) => <p>{paragraph}</p>)}
+            {site.brand.positioning && (
+              <p class="border-l-4 border-[var(--brand-primary)] pl-4 font-medium italic">{site.brand.positioning.value}</p>
+            )}
+          </div>
         </div>
-      </div>
+      )}
+
+      {variant === "statement" && (
+        <div class="wrap max-w-4xl text-center">
+          <p class="eyebrow text-[var(--brand-primary)]">Sobre</p>
+          <p class="mt-6 font-heading text-3xl font-semibold leading-snug md:text-4xl">
+            {site.brand.positioning?.value ?? about.paragraphs[0]}
+          </p>
+          <div class="mt-10 grid gap-6 text-left text-sm leading-relaxed opacity-80 sm:grid-cols-2">
+            {about.paragraphs.map((paragraph) => <p>{paragraph}</p>)}
+          </div>
+        </div>
+      )}
+
+      {variant === "split" && (
+        <div class="wrap grid items-center gap-10 md:grid-cols-2">
+          <div class="prose-brand space-y-4 text-base opacity-85">
+            <SectionHeading eyebrow="Sobre" title={about.title} />
+            {about.paragraphs.map((paragraph) => <p>{paragraph}</p>)}
+          </div>
+          <div class="relative aspect-[4/3] overflow-hidden rounded-[2rem] bg-[var(--brand-primary)]/10">
+            {image ? (
+              <img src={image.src} alt={image.alt} loading="lazy" class="h-full w-full object-cover" />
+            ) : (
+              <div class="grain grid h-full place-items-center bg-[var(--brand-primary)] text-white">
+                <span class="font-heading text-6xl font-bold">{site.brand.companyName.value.slice(0, 2).toUpperCase()}</span>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </section>
   )
 }

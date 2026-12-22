@@ -7,6 +7,7 @@ interface Props {
 }
 
 const { site } = Astro.props;
+const variant = site.layout.variants.gallery ?? "masonry";
 const images = site.media.gallery;
 const radius =
   site.layout.cardStyle === "square" ? "rounded-none" : site.layout.cardStyle === "soft" ? "rounded-3xl" : "rounded-2xl";
@@ -17,18 +18,51 @@ const radius =
     <section id="galeria" class="section">
       <div class="wrap">
         <SectionHeading eyebrow="Galeria" title="Um pouco do nosso trabalho" align="center" />
-        <div class="mt-10 grid grid-cols-2 gap-4 md:grid-cols-3">
-          {images.map((image, index) => (
-            <figure class:list={["overflow-hidden", radius, index % 5 === 0 ? "col-span-2 row-span-2" : ""]}>
-              <img
-                src={image.src}
-                alt={image.alt}
-                loading="lazy"
-                class="h-full min-h-40 w-full object-cover transition duration-500 hover:scale-105"
-              />
+
+        {variant === "uniform" && (
+          <div class="mt-10 grid grid-cols-2 gap-4 md:grid-cols-3">
+            {images.map((image) => (
+              <figure class:list={["aspect-square overflow-hidden", radius]}>
+                <img src={image.src} alt={image.alt} loading="lazy" class="h-full w-full object-cover transition duration-500 hover:scale-105" />
+              </figure>
+            ))}
+          </div>
+        )}
+
+        {variant === "masonry" && (
+          <div class="mt-10 grid grid-cols-2 gap-4 md:grid-cols-3">
+            {images.map((image, index) => (
+              <figure class:list={["overflow-hidden", radius, index % 5 === 0 ? "col-span-2 row-span-2" : ""]}>
+                <img src={image.src} alt={image.alt} loading="lazy" class="h-full min-h-40 w-full object-cover transition duration-500 hover:scale-105" />
+              </figure>
+            ))}
+          </div>
+        )}
+
+        {variant === "strip" && (
+          <div class="mt-10 flex snap-x gap-4 overflow-x-auto pb-4">
+            {images.map((image) => (
+              <figure class:list={["w-64 shrink-0 snap-start overflow-hidden", radius]}>
+                <img src={image.src} alt={image.alt} loading="lazy" class="h-48 w-full object-cover" />
+              </figure>
+            ))}
+          </div>
+        )}
+
+        {variant === "feature" && (
+          <div class="mt-10 grid gap-4 md:grid-cols-[1.4fr_1fr]">
+            <figure class:list={["overflow-hidden", radius]}>
+              <img src={images[0]!.src} alt={images[0]!.alt} class="h-full max-h-[28rem] w-full object-cover" />
             </figure>
-          ))}
-        </div>
+            <div class="grid grid-cols-2 gap-4">
+              {images.slice(1, 5).map((image) => (
+                <figure class:list={["overflow-hidden", radius]}>
+                  <img src={image.src} alt={image.alt} loading="lazy" class="h-full min-h-32 w-full object-cover" />
+                </figure>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </section>
   )

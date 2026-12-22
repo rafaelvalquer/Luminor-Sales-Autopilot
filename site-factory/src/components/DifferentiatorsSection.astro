@@ -7,18 +7,20 @@ interface Props {
 }
 
 const { site } = Astro.props;
+const variant = site.layout.variants.differentiators ?? "dark";
 const items = site.content.differentiators;
+const dark = variant === "dark";
 ---
 
 {
   items.length > 0 && (
-    <section class="section bg-[var(--brand-primary)] text-white">
+    <section class:list={["section", dark ? "bg-[var(--brand-primary)] text-white" : ""]}>
       <div class="wrap">
         <SectionHeading eyebrow="Diferenciais" title="Por que escolher a gente" />
-        <ul class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <ul class:list={["mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3", !dark && "mt-8"]}>
           {items.map((item) => (
-            <li class="flex items-start gap-3 rounded-2xl bg-white/10 p-5">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="mt-0.5 shrink-0">
+            <li class:list={["flex items-start gap-3 p-5", dark ? "rounded-2xl bg-white/10" : "rounded-2xl border border-black/10"]}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="mt-0.5 shrink-0 text-[var(--brand-primary)]">
                 <path d="M20 6 9 17l-5-5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
               </svg>
               <span class="text-sm leading-relaxed">{item}</span>

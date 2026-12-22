@@ -92,6 +92,8 @@ npm run typecheck       # tsc --noEmit
 npm test                # Vitest
 npm run mcp             # inicia o servidor MCP via stdio (usado pelo Codex)
 npm run api             # inicia a API local Fastify
+npm run site:references # gera os 10 sites de referência (Astro)
+npm run site:screenshots# screenshots + overflow 360/768/1440
 cd site-factory; npm install   # dependências da fábrica de sites (uma vez)
 ```
 

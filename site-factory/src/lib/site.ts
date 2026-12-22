@@ -28,6 +28,9 @@ export interface ContentData {
   about?: { title: string; paragraphs: string[] };
   services: Array<{ name: string; description?: string; priceLabel?: string }>;
   differentiators: string[];
+  stats: Array<{ label: string; value: string }>;
+  portfolio: Array<{ title: string; description?: string }>;
+  faq: Array<{ question: string; answer: string }>;
   gallery: Array<{ path: string; alt: string }>;
   testimonials: Array<{ author: string; text: string; source: string }>;
   hours: Array<{ label: string; value: string }>;
@@ -47,10 +50,11 @@ export interface SiteData {
   content: ContentData;
   layout: {
     family: string;
-    heroVariant: "split" | "centered" | "overlay" | "compact";
+    heroVariant: "split" | "reversed" | "centered" | "overlay" | "compact" | "editorial" | "minimal" | "poster";
     sections: string[];
     cardStyle: "rounded" | "square" | "soft";
     accentUsage: "bold" | "subtle";
+    variants: Record<string, string>;
   };
   media: {
     logo: string | null;

@@ -1,7 +1,7 @@
 # TEST_MATRIX.md
 
 **Execução:** `npm test` (Vitest) e `npm run typecheck`.
-**Último resultado:** 25 arquivos, 178 testes, todos passando (2026-12-22).
+**Último resultado:** 26 arquivos, 182 testes, todos passando (2026-12-22).
 
 ## Testes automatizados
 
@@ -30,6 +30,7 @@
 | `tests/integration/site-factory.test.ts` | Integração | Perfil validado obrigatório, builds demo/staging/produção com marcador de ambiente, noindex x canonical, produção exige domínio, idempotência, imutabilidade, isolamento de mídia concorrente, falha de build e reprovação de qualidade | ✅ |
 | `tests/integration/site-factory-real-build.test.ts` | E2E local | Build Astro + Tailwind real do site gerado, saída com `index.html` e página de agradecimento (executa quando a fábrica está instalada) | ✅ |
 | `tests/unit/build-lock.test.ts` | Unitário | Exclusão mútua do lock entre builds, timeout e recuperação de lock órfão (stale) | ✅ |
+| `tests/unit/layout-families.test.ts` | Unitário | Dez famílias, seções válidas, 50+ variações visuais, sugestão por segmento e família inválida | ✅ |
 | `tests/unit/netlify-client.test.ts` | Contrato | Token obrigatório, criação de site, deploy por digest (manifesto/upload/polling), domínio, SSL, rollback, mapeamento de erros | ✅ |
 | `tests/integration/netlify-hosting.test.ts` | Integração | Publicação de demo idempotente, build obrigatório, gating de produção (pagamento + domínio + HTTPS), domínio registrado, rollback, validação SSL | ✅ |
 
@@ -57,5 +58,14 @@
 | Registro de domínio real | Registrador + autorização | Pendente |
 | Ciclo E2E completo (P18) | Todos acima + autorização de produção | Pendente |
 | Lighthouse/Playwright do site gerado | Site Factory (P7) | Pendente |
+
+## Testes estendidos (fora do npm test por duração)
+
+| Comando | O que executa | Último resultado |
+| --- | --- | --- |
+| `npm run site:references` | Build Astro real dos 10 sites de referência | 10/10 gerados (2026-12-22) |
+| `npm run site:screenshots` | Screenshots desktop/mobile + overflow 360/768/1440 via Playwright/Chrome | 10 sites, 0 overflow, 0 erros de console (2026-12-22) |
+
+Esses comandos devem ser executados na homologação final; resultados ficam em `sites-out/reference/`.
 
 Regra: teste com fake/mock **não** conta como homologação real.

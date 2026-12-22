@@ -415,6 +415,7 @@ export function createSiteFactoryService(ctx: ServiceContext, deps: SiteFactoryO
           sections: family.sections,
           cardStyle: family.cardStyle,
           accentUsage: family.accentUsage,
+          variants: family.variants,
         },
         media: { logo, gallery },
       };

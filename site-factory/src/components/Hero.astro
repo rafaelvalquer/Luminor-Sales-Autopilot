@@ -10,63 +10,95 @@ const { hero } = site.content;
 const variant = site.layout.heroVariant;
 const image = site.media.gallery[0];
 const cta = whatsappHref(site, `Olá! Vi o site da ${site.brand.companyName.value} e quero saber mais.`);
-const ctaClass =
-  variant === "overlay"
-    ? "bg-white text-[var(--brand-primary)] hover:bg-white/90"
-    : "bg-[var(--brand-primary)] text-white hover:opacity-90";
-const containerClass =
-  variant === "compact" ? "py-16" : variant === "overlay" ? "py-24 md:py-32" : "py-20 md:py-28";
-const layoutClass =
-  variant === "split"
-    ? "grid items-center gap-12 md:grid-cols-2"
-    : variant === "centered"
-      ? "mx-auto max-w-3xl text-center"
-      : "max-w-3xl";
+const isOverlay = variant === "overlay" || variant === "poster";
+const isCentered = variant === "centered" || variant === "minimal";
+const isSplit = variant === "split" || variant === "reversed";
+const ctaClass = isOverlay ? "bg-white text-[var(--brand-primary)] hover:bg-white/90" : "bg-[var(--brand-primary)] text-white hover:opacity-90";
+const secondaryClass = isOverlay ? "border-white/40 text-white" : "border-current/20";
+const titleClass =
+  variant === "poster"
+    ? "text-5xl md:text-7xl"
+    : variant === "minimal"
+      ? "text-3xl md:text-5xl"
+      : variant === "editorial"
+        ? "text-5xl md:text-7xl"
+        : "text-4xl md:text-6xl";
 ---
 
 <section
   id="topo"
   class:list={[
     "relative overflow-hidden",
-    variant === "overlay" ? "bg-[var(--brand-primary)] text-white" : "bg-[var(--brand-bg)]",
+    isOverlay ? "bg-[var(--brand-primary)] text-white" : "bg-[var(--brand-bg)]",
   ]}
 >
-  {variant === "overlay" && image && <img src={image.src} alt="" class="absolute inset-0 h-full w-full object-cover opacity-30" />}
-  {variant === "overlay" && <div class="absolute inset-0 bg-[var(--brand-primary)]/70" />}
+  {isOverlay && image && <img src={image.src} alt="" class="absolute inset-0 h-full w-full object-cover opacity-30" />}
+  {isOverlay && <div class="absolute inset-0 bg-[var(--brand-primary)]/70" />}
 
-  <div class:list={["wrap relative", containerClass]}>
-    <div class={layoutClass}>
-      <div>
-        {hero.eyebrow && <p class="eyebrow mb-4 opacity-70">{hero.eyebrow}</p>}
-        <h1 class="text-4xl font-bold md:text-6xl">{hero.title}</h1>
-        {hero.subtitle && <p class="mt-5 max-w-xl text-lg leading-relaxed opacity-80">{hero.subtitle}</p>}
-        <div class:list={["mt-8 flex flex-wrap gap-3", variant === "centered" && "justify-center"]}>
-          <a href={cta} target="_blank" rel="noopener" class:list={["rounded-full px-6 py-3 font-semibold transition", ctaClass]}>
-            {hero.ctaLabel}
-          </a>
-          {
-            site.content.services.length > 0 && (
-              <a href="#servicos" class="rounded-full border border-current/20 px-6 py-3 font-semibold">
-                Ver serviços
-              </a>
-            )
-          }
-        </div>
-      </div>
-
-      {
-        variant === "split" && (
-          <div class="relative aspect-[4/3] overflow-hidden rounded-[2rem] card-shadow">
+  {
+    variant === "editorial" ? (
+      <div class="wrap relative py-20 md:py-24">
+        <p class="eyebrow opacity-70">{hero.eyebrow ?? site.brand.segment.value}</p>
+        <h1 class:list={["mt-6 max-w-4xl font-bold", titleClass]}>{hero.title}</h1>
+        <div class="mt-10 grid gap-8 md:grid-cols-[1.2fr_1fr] md:items-end">
+          <div>
+            {hero.subtitle && <p class="max-w-xl text-lg leading-relaxed opacity-80">{hero.subtitle}</p>}
+            <a href={cta} target="_blank" rel="noopener" class:list={["mt-6 inline-flex rounded-full px-6 py-3 font-semibold", ctaClass]}>
+              {hero.ctaLabel}
+            </a>
+          </div>
+          <div class="relative aspect-[4/3] overflow-hidden">
             {image ? (
               <img src={image.src} alt={image.alt} class="h-full w-full object-cover" />
             ) : (
               <div class="grain grid h-full place-items-center bg-[var(--brand-primary)] text-white">
-                <span class="font-heading text-7xl font-bold">{monogram(site.brand.companyName.value)}</span>
+                <span class="font-heading text-6xl font-bold">{monogram(site.brand.companyName.value)}</span>
               </div>
             )}
           </div>
-        )
-      }
-    </div>
-  </div>
+        </div>
+      </div>
+    ) : (
+      <div class:list={["wrap relative", variant === "compact" ? "py-14" : "py-20 md:py-28"]}>
+        <div class:list={[isCentered ? "mx-auto max-w-3xl text-center" : "max-w-3xl", isSplit ? "grid items-center gap-12 md:grid-cols-2" : ""]}>
+          <div class:list={[variant === "reversed" ? "md:order-2" : ""]}>
+            {hero.eyebrow && <p class="eyebrow mb-4 opacity-70">{hero.eyebrow}</p>}
+            <h1 class:list={["font-bold", titleClass]}>{hero.title}</h1>
+            {hero.subtitle && <p class="mt-5 max-w-xl text-lg leading-relaxed opacity-80">{hero.subtitle}</p>}
+            <div class:list={["mt-8 flex flex-wrap gap-3", isCentered && "justify-center"]}>
+              <a href={cta} target="_blank" rel="noopener" class:list={["rounded-full px-6 py-3 font-semibold transition", ctaClass]}>
+                {hero.ctaLabel}
+              </a>
+              {site.content.services.length > 0 && (
+                <a href="#servicos" class:list={["rounded-full border px-6 py-3 font-semibold", secondaryClass]}>
+                  Ver serviços
+                </a>
+              )}
+            </div>
+            {variant === "minimal" && <hr class="mx-auto mt-12 w-24 border-current/20" />}
+          </div>
+
+          {isSplit && (
+            <div class:list={["relative aspect-[4/3] overflow-hidden rounded-[2rem] card-shadow", variant === "reversed" ? "md:order-1" : ""]}>
+              {image ? (
+                <img src={image.src} alt={image.alt} class="h-full w-full object-cover" />
+              ) : (
+                <div class="grain grid h-full place-items-center bg-[var(--brand-primary)] text-white">
+                  <span class="font-heading text-7xl font-bold">{monogram(site.brand.companyName.value)}</span>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {variant === "poster" && (
+          <div class="relative mt-16 flex flex-wrap items-center justify-between gap-4 border-t border-white/20 pt-6 text-sm">
+            <span class="opacity-80">{site.brand.segment.value}</span>
+            <span class="opacity-80">{site.content.location?.city ?? site.brand.address?.value ?? ""}</span>
+            <a href="#contato" class="font-semibold underline underline-offset-4">Falar com a gente</a>
+          </div>
+        )}
+      </div>
+    )
+  }
 </section>

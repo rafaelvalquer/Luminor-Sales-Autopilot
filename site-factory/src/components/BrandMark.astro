@@ -1,0 +1,19 @@
+---
+import { monogram, type SiteData } from "../lib/site";
+
+interface Props {
+  site: SiteData;
+}
+
+const { site } = Astro.props;
+---
+
+{
+  site.media.logo ? (
+    <img src={site.media.logo} alt={`Logo ${site.brand.companyName.value}`} class="h-9 w-auto" />
+  ) : (
+    <span class="grid h-9 w-9 place-items-center rounded-full bg-[var(--brand-primary)] text-sm font-bold text-white">
+      {monogram(site.brand.companyName.value)}
+    </span>
+  )
+}

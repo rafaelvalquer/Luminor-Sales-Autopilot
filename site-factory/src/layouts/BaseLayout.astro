@@ -21,6 +21,10 @@ const cssVars: Record<string, string> = {
 const style = Object.entries(cssVars)
   .map(([key, value]) => `${key}: ${value}`)
   .join("; ");
+
+const faviconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="${brand.colors.primary}"/><circle cx="16" cy="16" r="6" fill="${brand.colors.secondary}"/></svg>`;
+const generatedFavicon = `data:image/svg+xml,${encodeURIComponent(faviconSvg)}`;
+const favicon = site.media.logo ?? generatedFavicon;
 ---
 
 <!doctype html>
@@ -41,7 +45,7 @@ const style = Object.entries(cssVars)
     {site.canonicalUrl && <meta property="og:url" content={site.canonicalUrl} />}
     <meta name="theme-color" content={brand.colors.primary} />
     <meta name="generator" content="Luminor Site Factory" />
-    {site.media.logo && <link rel="icon" href={site.media.logo} />}
+    <link rel="icon" href={favicon} />
   </head>
   <body style={style}>
     {

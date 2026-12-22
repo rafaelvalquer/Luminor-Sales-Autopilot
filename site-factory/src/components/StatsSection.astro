@@ -1,0 +1,26 @@
+---
+import type { SiteData } from "../lib/site";
+
+interface Props {
+  site: SiteData;
+}
+
+const { site } = Astro.props;
+const variant = site.layout.variants.stats ?? "row";
+const stats = site.content.stats;
+---
+
+{
+  stats.length > 0 && (
+    <section class:list={["section", variant === "row" ? "bg-[var(--brand-primary)] py-10 text-white" : ""]}>
+      <div class:list={["wrap", variant === "cards" ? "grid gap-4 sm:grid-cols-2 lg:grid-cols-4" : "grid grid-cols-2 gap-6 md:grid-cols-4"]}>
+        {stats.map((stat) => (
+          <div class:list={variant === "cards" ? "rounded-2xl border border-black/10 bg-[var(--brand-bg)] p-6 text-center" : "text-center"}>
+            <p class="font-heading text-3xl font-bold md:text-4xl">{stat.value}</p>
+            <p class:list={["mt-1 text-sm", variant === "row" ? "opacity-80" : "opacity-70"]}>{stat.label}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}

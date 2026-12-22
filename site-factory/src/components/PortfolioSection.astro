@@ -1,0 +1,76 @@
+---
+import SectionHeading from "./SectionHeading.astro";
+import type { SiteData } from "../lib/site";
+
+interface Props {
+  site: SiteData;
+}
+
+const { site } = Astro.props;
+const variant = site.layout.variants.portfolio ?? "grid";
+const items = site.content.portfolio;
+const images = site.media.gallery;
+---
+
+{
+  items.length > 0 && (
+    <section id="portfolio" class="section bg-black/[0.03]">
+      <div class="wrap">
+        <SectionHeading eyebrow="Portfólio" title="Projetos e trabalhos" />
+
+        {variant === "grid" && (
+          <div class="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {items.map((item, index) => {
+              const image = images[index % Math.max(images.length, 1)];
+              return (
+                <article class="overflow-hidden rounded-2xl border border-black/5 bg-[var(--brand-bg)]">
+                  {image && <img src={image.src} alt={image.alt} loading="lazy" class="h-40 w-full object-cover" />}
+                  <div class="p-5">
+                    <h3 class="font-semibold">{item.title}</h3>
+                    {item.description && <p class="mt-1 text-sm leading-relaxed opacity-70">{item.description}</p>}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+
+        {variant === "featured" && (
+          <div class="mt-10 grid gap-8 md:grid-cols-[1.3fr_1fr]">
+            <article class="overflow-hidden rounded-3xl bg-[var(--brand-bg)]">
+              {images[0] && <img src={images[0].src} alt={images[0].alt} class="h-64 w-full object-cover md:h-80" />}
+              <div class="p-6">
+                <h3 class="text-xl font-semibold">{items[0]!.title}</h3>
+                {items[0]!.description && <p class="mt-2 text-sm leading-relaxed opacity-75">{items[0]!.description}</p>}
+              </div>
+            </article>
+            <ul class="divide-y divide-black/10">
+              {items.slice(1).map((item) => (
+                <li class="py-4">
+                  <h3 class="font-semibold">{item.title}</h3>
+                  {item.description && <p class="mt-1 text-sm opacity-70">{item.description}</p>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {variant === "list" && (
+          <ol class="mt-10 divide-y divide-black/10 border-y border-black/10">
+            {items.map((item, index) => (
+              <li class="grid gap-2 py-5 md:grid-cols-[3rem_1fr]">
+                <span class="font-heading text-xl font-bold text-[var(--brand-primary)]">
+                  {String(index + 1).padStart(2, "0")}
+                </span>
+                <div>
+                  <h3 class="font-semibold">{item.title}</h3>
+                  {item.description && <p class="mt-1 max-w-2xl text-sm leading-relaxed opacity-70">{item.description}</p>}
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+    </section>
+  )
+}
